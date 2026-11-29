@@ -1,4 +1,5 @@
 import type { Inputs } from "./inputs";
+import { PM_LIMIT_MG } from "./rules";
 
 export type SystemId = "png" | "elec" | "combo" | "bio";
 export type AltId = Exclude<SystemId, "png">;
@@ -342,7 +343,7 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
   });
   warnings.push({
     level: "note",
-    text: "Biomass heater: the NCR approved fuel list allows biomass pellets and briquettes for industrial boilers outside Delhi, with particulate emissions held to 80 mg/Nm³ and 50 as the aim. Confirm with UPPCB that a thermic fluid heater is covered and have the consent to operate revised before ordering.",
+    text: `Biomass heater: pellets and briquettes are an approved fuel for industrial boilers in NCR outside Delhi. Since 1 October 2026 a food processing unit with a boiler or thermic fluid heater must hold particulate emissions to ${PM_LIMIT_MG} mg/Nm³ (CAQM Direction 98), and the consent to operate has to be revised first. Select the biomass heater to see the full NCR rules.`,
   });
   warnings.push({
     level: "note",

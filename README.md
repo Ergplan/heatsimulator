@@ -78,9 +78,9 @@ A fourth option: briquettes or pellets fired in a thermic fluid heater with a ba
 Defaults to replace with quotations: ₹9/kg delivered, 3,600 kcal/kg, ₹6,500 per kW of heat installed,
 ₹24 lakh a year for operators and fuel handling.
 
-Rule to confirm before ordering: the NCR approved fuel list allows biomass pellets and briquettes for industrial
-boilers outside Delhi, with particulate emissions held to 80 mg/Nm³. Check with UPPCB that a thermic fluid heater
-is covered and have the consent to operate revised.
+NCR rules: `lib/rules.ts` holds the rules on biomass fuel, stack emissions and ash that the app shows when the
+biomass heater is selected, each with its source and the date it was checked. The dust limit used on the drawing
+(50 mg/Nm³, CAQM Direction 98, in force from 1 October 2026) comes from there. Re-check the file before relying on it.
 
 ## Tests
 

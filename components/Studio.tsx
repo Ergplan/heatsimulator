@@ -8,6 +8,7 @@ import { runFinance, SCENARIOS, type Finance } from "@/lib/finance";
 import IsoPlant from "./IsoPlant";
 import InputsPanel from "./InputsPanel";
 import CompareStrip from "./CompareStrip";
+import RulesCard from "./RulesCard";
 import Readout from "./Readout";
 import FinanceView from "./FinanceView";
 
@@ -82,6 +83,7 @@ export default function Studio() {
                 <IsoPlant inputs={inputs} model={model} system={system} />
               </div>
               <CompareStrip model={model} finance={finance} system={system} setSystem={setSystem} scenario={inputs.scenario} />
+              {system === "bio" ? <RulesCard inputs={inputs} model={model} /> : null}
             </main>
             <Readout inputs={inputs} model={model} system={system} />
           </>

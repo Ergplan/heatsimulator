@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { Inputs } from "@/lib/inputs";
 import { tempColor, type Model, type SystemId } from "@/lib/model";
 import { int } from "@/lib/format";
+import { PM_LIMIT_MG } from "@/lib/rules";
 
 const U = 27;
 const OX = 480;
@@ -534,7 +535,7 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
     labels.push({ at: [12.0, 14.8, 1.95], value: `${int(s.bioKgH)} kg/h`, label: "Pellets fed to the heater", color: BIO_COLOR, dir: [-1, -0.3] });
     labels.push({ at: [19.0, 17.5, 1.55], value: `${trucksWeek} a week`, label: "Pellet trucks, 15 t each", color: BIO_COLOR, dir: [0.5, 1] });
     labels.push({ at: [10.6 + roomL / 2, 17.6, 1.7], value: `${int(s.storeM2)} m²`, label: `Stocking room: ${int(s.stockKg / 1000)} t, ${inputs.bioStockDays} days`, color: BIO_COLOR, dir: [0.3, 1] });
-    labels.push({ at: [14.5, 12.7, 1.8], value: "80 mg/Nm³", label: "Dust limit after bag filter", color: "#596570", dir: [0.6, 1] });
+    labels.push({ at: [14.5, 12.7, 1.8], value: `${PM_LIMIT_MG} mg/Nm³`, label: "Dust limit after bag filter", color: "#596570", dir: [0.6, 1] });
     labels.push({ at: [14.5, 12.55, 0.3], value: `${int(s.ashKgH)} kg/h`, label: "Ash to remove", color: "#35434D", dir: [0, 1] });
   }
   if (hpOn) {
