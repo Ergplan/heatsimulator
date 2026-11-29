@@ -17,6 +17,8 @@ export type Inputs = {
   tfSupplyC: number;
   tfDeltaK: number;
   loopLossPct: number;
+  tfVolumeM3: number;
+  oilHoldupKg: number;
   // PNG heater
   flueC: number;
   radiationLossPct: number;
@@ -81,6 +83,8 @@ export const DEFAULTS: Inputs = {
   tfSupplyC: 250,
   tfDeltaK: 20,
   loopLossPct: 3,
+  tfVolumeM3: 6,
+  oilHoldupKg: 8000,
   flueC: 290,
   radiationLossPct: 2,
   pngNcv: 8500,
@@ -166,6 +170,8 @@ export const GROUPS: Group[] = [
       { key: "tfSupplyC", label: "Supply temperature", unit: "°C", step: 5, min: 150, max: 320 },
       { key: "tfDeltaK", label: "Supply minus return", unit: "K", step: 1, min: 5, max: 60 },
       { key: "loopLossPct", label: "Pipe and tank losses", unit: "%", step: 0.5, min: 0, max: 15 },
+      { key: "tfVolumeM3", label: "Thermic fluid in the loop", unit: "m³", step: 0.5, min: 0.5, max: 60, help: "Sets how fast the loop heats and cools in the drone fly-by." },
+      { key: "oilHoldupKg", label: "Frying oil held in the fryers", unit: "kg", step: 500, min: 200, max: 60000, help: "Sets how fast the oil temperature responds in the drone fly-by." },
     ],
   },
   {

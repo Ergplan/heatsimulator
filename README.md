@@ -39,3 +39,24 @@ The app is a static Next.js page with no backend, so it deploys to Vercel as is.
 - The PNG price today is an estimate.
 - Throughput, dough moisture, oil uptake and losses should come from the line itself.
 - The scenario price paths are assumptions.
+
+## Drone fly-by
+
+The third view flies a camera through the plant along the thermic fluid loop. The pipes are drawn as glass
+tubes with the fluid moving inside, coloured by its live temperature, and tagged with that temperature.
+
+The cockpit under the view runs a transient model of the loop (`lib/dynamics.ts`), not the steady-state
+balance used elsewhere:
+
+- three thermal masses: thermic fluid hot leg, cold leg, and the frying oil in the tank
+- an oil heat exchanger sized for the design duty with 25% spare surface
+- the electric heater holding supply temperature (or on manual output), limited to its installed kW
+- a three-way valve at the heat exchanger holding oil temperature (or on manual)
+- heater trips on element film temperature and on low thermic fluid flow
+- frying load that follows production rate and falls away as the oil cools
+
+Controls: heater mode, supply setpoint or output, pump flow, valve, oil setpoint, production rate, time speed,
+cold start. Two inputs under "Thermic fluid loop" set how fast the plant responds: thermic fluid volume
+(default 6 m³) and oil held in the fryer and its loop (default 8,000 kg). Replace both with site values.
+
+`npx tsx scripts/dyn.ts` prints the model's response to a set of test moves.

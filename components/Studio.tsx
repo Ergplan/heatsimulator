@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { DEFAULTS, type Inputs, type ScenarioId } from "@/lib/inputs";
 import { computeModel, type SystemId } from "@/lib/model";
@@ -10,12 +11,14 @@ import CompareStrip from "./CompareStrip";
 import Readout from "./Readout";
 import FinanceView from "./FinanceView";
 
+const DroneView = dynamic(() => import("./DroneView"), { ssr: false, loading: () => <main className="drone"><p className="drone-note">Starting the drone…</p></main> });
+
 const STORE = "heat-studio-inputs-v1";
 
 export default function Studio() {
   const [inputs, setInputs] = useState<Inputs>(DEFAULTS);
   const [system, setSystem] = useState<SystemId>("combo");
-  const [view, setView] = useState<"plant" | "finance">("plant");
+  const [view, setView] = useState<"plant" | "drone" | "finance">("plant");
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -61,6 +64,9 @@ export default function Studio() {
           <button type="button" aria-pressed={view === "plant"} onClick={() => setView("plant")}>
             Plant
           </button>
+          <button type="button" aria-pressed={view === "drone"} onClick={() => setView("drone")}>
+            Drone fly-by
+          </button>
           <button type="button" aria-pressed={view === "finance"} onClick={() => setView("finance")}>
             Financial model
           </button>
@@ -79,6 +85,8 @@ export default function Studio() {
             </main>
             <Readout inputs={inputs} model={model} system={system} />
           </>
+        ) : view === "drone" ? (
+          <DroneView inputs={inputs} model={model} system={system} />
         ) : (
           <FinanceView inputs={inputs} set={set} model={model} finance={finance} all={allScenarios} />
         )}
