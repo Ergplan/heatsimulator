@@ -1,11 +1,14 @@
 "use client";
 
 import { GROUPS, type Inputs } from "@/lib/inputs";
-import type { Model } from "@/lib/model";
+import type { Model, SystemId } from "@/lib/model";
 import { int } from "@/lib/format";
 
-export default function InputsPanel({ inputs, set, reset, model }: { inputs: Inputs; set: (p: Partial<Inputs>) => void; reset: () => void; model: Model }) {
+export default function InputsPanel({ inputs, set, reset, model, system }: { inputs: Inputs; set: (p: Partial<Inputs>) => void; reset: () => void; model: Model; system: SystemId }) {
   const spare = Math.max(0, inputs.contractDemandKva - inputs.maxDemandKva);
+  // Heater capacity 0 is stored as "size it for the full duty"; show the size that gives, not the 0
+  const autoCapacity = inputs.elecCapacityKw === 0;
+  const sized = model.systems[system === "combo" ? "combo" : "elec"];
   return (
     <aside className="inputs" aria-label="Inputs">
       <div className="inputs-head">
@@ -20,7 +23,9 @@ export default function InputsPanel({ inputs, set, reset, model }: { inputs: Inp
           {g.note ? <p className="note">{g.note}</p> : null}
           {g.fields.map((f) => {
             const id = `in-${f.key}`;
-            const v = inputs[f.key] as number;
+            const stored = inputs[f.key] as number;
+            const auto = f.key === "elecCapacityKw" && autoCapacity;
+            const v = auto ? Math.round(sized.installedHeaterKw) : stored;
             if (f.toggle) {
               return (
                 <label key={f.key} className="toggle" htmlFor={id}>
@@ -31,10 +36,14 @@ export default function InputsPanel({ inputs, set, reset, model }: { inputs: Inp
             }
             return (
               <div key={f.key} className="field">
-                <label htmlFor={id}>{f.label}</label>
+                <label htmlFor={id}>
+                  {f.label}
+                  {f.key === "elecCapacityKw" ? <span className={`mode ${auto ? "mode-auto" : ""}`}>{auto ? "Auto" : "Set by you"}</span> : null}
+                </label>
                 <div className="control">
                   <input
                     id={id}
+                    className={auto ? "is-auto" : undefined}
                     type="number"
                     inputMode="decimal"
                     value={Number.isFinite(v) ? v : 0}
@@ -48,14 +57,22 @@ export default function InputsPanel({ inputs, set, reset, model }: { inputs: Inp
                   />
                   <span className="unit">{f.unit}</span>
                 </div>
-                {f.help ? <p className="help">{f.help}</p> : null}
+                {f.key === "elecCapacityKw" ? (
+                  <p className="help">
+                    {auto
+                      ? `Sized by the studio for the full duty${system === "combo" ? " left after the heat pump" : ""}, with the ${inputs.sizingMarginPct}% margin. Type a size to cap it; the rest of the load then stays on PNG.`
+                      : `Capped at ${int(stored)} kW. Any load beyond that stays on PNG. Clear the box or choose "Auto" to size it for the full duty.`}
+                  </p>
+                ) : f.help ? (
+                  <p className="help">{f.help}</p>
+                ) : null}
               </div>
             );
           })}
           {g.id === "elec" ? (
             <div className="presets">
               <button type="button" aria-pressed={inputs.elecCapacityKw === 0} onClick={() => set({ elecCapacityKw: 0 })}>
-                Full duty ({int(model.systems.elec.qThermicHeater + model.systems.elec.qOther)} kW heat)
+                Auto: full duty ({int(model.systems.elec.qThermicHeater + model.systems.elec.qOther)} kW heat)
               </button>
               <button type="button" aria-pressed={inputs.elecCapacityKw === spare && spare > 0} onClick={() => set({ elecCapacityKw: spare })} disabled={spare <= 0}>
                 Fit spare demand ({int(spare)} kW)

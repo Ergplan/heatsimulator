@@ -236,7 +236,7 @@ export const GROUPS: Group[] = [
   {
     id: "elec",
     title: "Electric heater",
-    note: "Set capacity to 0 to size the heater for the full duty. A smaller figure leaves the rest on PNG.",
+    note: "On Auto the studio sizes the heater for the full duty. Set a smaller size and the rest of the load stays on PNG.",
     fields: [
       { key: "elecCapacityKw", label: "Heater capacity", unit: "kW", step: 100, min: 0 },
       { key: "sizingMarginPct", label: "Margin over average duty", unit: "%", step: 5, min: 0, max: 100, help: "Installed capacity and billed demand allow for peaks above the average load." },

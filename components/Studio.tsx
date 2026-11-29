@@ -75,7 +75,7 @@ export default function Studio() {
       </header>
 
       <div className={`work ${view}`}>
-        <InputsPanel inputs={inputs} set={set} reset={() => setInputs(DEFAULTS)} model={model} />
+        <InputsPanel inputs={inputs} set={set} reset={() => setInputs(DEFAULTS)} model={model} system={system} />
         {view === "plant" ? (
           <>
             <main className="stage">
