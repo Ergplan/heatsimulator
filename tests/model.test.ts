@@ -58,8 +58,8 @@ ok("Yearly cost = energy + demand charge on the fan load + operators", rel(bio.c
 ok("Fan load fits inside the spare contract demand", bio.enhancementKva === 0 && bio.capexElectrical === 0, `${bio.newKva.toFixed(0)} kVA`);
 ok("Capital cost = duty x 1.25 margin x Rs 6,500/kW", rel(bio.capex, duty * (1 + i.sizingMarginPct / 100) * i.bioCapexPerKw, 1e-6), `Rs ${(bio.capex / 1e7).toFixed(2)} cr`);
 ok("Emissions count transport and processing plus fan power only", rel(bio.co2Year, ((bio.bioKgH * i.bioCo2 + bio.auxKw * i.gridEf * (1 - i.greenPowerPct / 100)) * hours) / 1000, 1e-6) && bio.co2Year < 0.2 * png.co2Year, `${bio.co2Year.toFixed(0)} t against ${png.co2Year.toFixed(0)} t on PNG`);
-const dearBio = computeModel({ ...i, bioPrice: 16 });
-ok("Doubling the biomass price doubles its fuel bill and leaves PNG and electric unchanged", rel(dearBio.systems.bio.bioKgH * 16, 2 * bio.bioKgH * i.bioPrice, 1e-9) && dearBio.systems.png.costYear === png.costYear && dearBio.systems.elec.costYear === el.costYear, `biomass Rs ${(dearBio.systems.bio.costYear / 1e7).toFixed(2)} cr`);
+const dearBio = computeModel({ ...i, bioPrice: 2 * i.bioPrice });
+ok("Doubling the biomass price doubles its fuel bill and leaves PNG and electric unchanged", rel(dearBio.systems.bio.energyCostYear - bio.energyCostYear, bio.bioKgH * i.bioPrice * hours, 1e-6) && dearBio.systems.png.costYear === png.costYear && dearBio.systems.elec.costYear === el.costYear, `biomass Rs ${(dearBio.systems.bio.costYear / 1e7).toFixed(2)} cr`);
 ok("Wetter, poorer fuel (3,000 kcal/kg) needs more of it", computeModel({ ...i, bioGcv: 3000 }).systems.bio.bioKgH > bio.bioKgH * 1.19);
 ok("Hot flue gas (above 220 C) raises a bag filter warning", computeModel({ ...i, bioFlueC: 260 }).warnings.some((w) => w.level === "warn" && /bag filter/i.test(w.text)));
 ok("Adding biomass left the PNG, electric and heat pump results unchanged", near(png.costYear / 1e7, 13.76, 0.01) && near(el.costYear / 1e7, 7.01, 0.01) && near(co.costYear / 1e7, 6.37, 0.01) && near(el.capex / 1e7, 4.4, 0.01) && near(co.capex / 1e7, 6.28, 0.01));

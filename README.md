@@ -72,7 +72,7 @@ A fourth option: briquettes or pellets fired in a thermic fluid heater with a ba
 - CO₂ counts processing and transport of the fuel and the fan power; burning crop residue is counted as zero.
 - The financial model escalates the biomass price separately (default 3% a year).
 
-Defaults to replace with quotations: ₹8/kg delivered, 3,600 kcal/kg, ₹6,500 per kW of heat installed,
+Defaults to replace with quotations: ₹9/kg delivered, 3,600 kcal/kg, ₹6,500 per kW of heat installed,
 ₹24 lakh a year for operators and fuel handling.
 
 Rule to confirm before ordering: the NCR approved fuel list allows biomass pellets and briquettes for industrial

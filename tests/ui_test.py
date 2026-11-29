@@ -31,7 +31,7 @@ async def main():
         ok("Oil tank tag shows 205°C", "205°C" in t)
         ok("Thermic fluid supply 250°C and return 230°C are tagged", "250°C" in t and "230°C" in t)
         c0 = {s: num(await cost(s)) for s in ("png","elec","combo","bio")}
-        ok("Default yearly costs: PNG 13.76, electric 7.01, combo 6.37, biomass 3.06 crore", abs(c0["png"]-13.76)<0.02 and abs(c0["elec"]-7.01)<0.02 and abs(c0["combo"]-6.37)<0.02 and abs(c0["bio"]-3.06)<0.02, str(c0))
+        ok("Default yearly costs: PNG 13.76, electric 7.01, combo 6.37, biomass 3.39 crore", abs(c0["png"]-13.76)<0.02 and abs(c0["elec"]-7.01)<0.02 and abs(c0["combo"]-6.37)<0.02 and abs(c0["bio"]-3.39)<0.02, str(c0))
         ok("Four systems in the comparison strip", await pg.locator(".compare .sys").count() == 4)
         for sid, word in (("png","SCM/h"),("elec","Heater draw"),("combo","Heat pump"),("bio","Biomass burned")):
             await pg.click(f".sys-{sid}"); await pg.wait_for_timeout(250)
@@ -61,9 +61,9 @@ async def main():
         await setin("powerSolar", 7.5)
         ok("Solar-hours power price raised: electric cost rises, PNG unchanged", num(await cost("elec")) > c0["elec"] and abs(num(await cost("png")) - c0["png"]) < 0.005, f"electric {await cost('elec')}")
         await setin("powerSolar", 5.15)
-        await setin("bioPrice", 16)
-        ok("Biomass price doubled: biomass cost rises to about ₹5.7 crore, others unchanged", abs(num(await cost("bio")) - 5.71) < 0.05 and abs(num(await cost("png")) - c0["png"]) < 0.005 and abs(num(await cost("elec")) - c0["elec"]) < 0.005, f"biomass {await cost('bio')}")
-        await setin("bioPrice", 8)
+        await setin("bioPrice", 18)
+        ok("Biomass price doubled to ₹18/kg: biomass cost rises to about ₹6.4 crore, others unchanged", abs(num(await cost("bio")) - 6.37) < 0.05 and abs(num(await cost("png")) - c0["png"]) < 0.005 and abs(num(await cost("elec")) - c0["elec"]) < 0.005, f"biomass {await cost('bio')}")
+        await setin("bioPrice", 9)
         await pg.click(".sys-elec")
         await setin("demandCharge", 0); body0 = await pg.inner_text(".readout")
         ok("Demand charge set to zero: demand-charge line reads ₹0.00 crore", "₹0.00 crore" in body0)
@@ -93,7 +93,7 @@ async def main():
         ok("Two charts drawn", await pg.locator(".finance svg").count() == 2)
         heads = [h.strip() for h in await pg.locator(".finance table.grid").nth(0).locator("thead th").all_inner_texts()]
         ok("Returns table compares electric, heat pump combination and biomass", heads[1:] == ["Electric heater","Electric heater + heat pump","Biomass heater"], ", ".join(heads[1:]))
-        ok("Price chart marks where biomass becomes cheaper than PNG", "Biomass cheaper above ₹26" in await pg.inner_text(".finance"))
+        ok("Price chart marks where biomass becomes cheaper than PNG", "Biomass cheaper above ₹28" in await pg.inner_text(".finance"))
         seen = {}
         for k, name in enumerate(chips):
             await pg.locator(".chips button").nth(k).click(); await pg.wait_for_timeout(300)

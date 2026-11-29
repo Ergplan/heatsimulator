@@ -116,7 +116,7 @@ export const DEFAULTS: Inputs = {
   hpCarnotPct: 50,
   hpApproachK: 10,
   pngPrice: 115,
-  bioPrice: 8,
+  bioPrice: 9,
   powerSolar: 5.15,
   powerOther: 6.5,
   solarHoursPerDay: 8,
