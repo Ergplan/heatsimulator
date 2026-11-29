@@ -24,6 +24,7 @@ const STACK_K = 0.047; // % of fuel energy lost per K of flue temperature above 
 const HP_PF = 0.9;
 const BIO_STACK_K = 0.065; // biomass fires with more excess air than gas
 const TRUCK_T = 15;
+const SQFT_PER_M2 = 10.7639;
 const RECOVERABLE = 0.6; // share of fryer vapour heat a condenser can capture
 
 export type HeatBalance = {
@@ -53,6 +54,11 @@ export type SystemResult = {
   bioKw: number; // fuel energy, gross
   ashKgH: number;
   auxKw: number; // fans, feeder, filter
+  // biomass stocking room, sized on the heater's rated burn
+  stockKg: number;
+  storeM2: number;
+  storeSqft: number;
+  storeCostYear: number; // ₹, floor space at the Noida rent
   pngScmH: number;
   pngKw: number;
   elecHeaterKw: number;
@@ -64,7 +70,7 @@ export type SystemResult = {
   costPerHour: number;
   energyCostYear: number; // ₹
   demandChargeYear: number; // ₹
-  fixedCostYear: number; // ₹, operators and fuel handling
+  fixedCostYear: number; // ₹, operators, fuel handling and stocking room floor space
   costYear: number; // ₹
   costPerKg: number;
   co2Year: number; // tonnes
@@ -222,7 +228,11 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
     const powerKw = elecHeaterKw + hpKw + auxKw;
     const newKva = installedHeaterKw + ((hpKw + auxKw) * margin) / HP_PF;
     const costPerHour = pngScmH * png + powerKw * power + bioKgH * bioPrice;
-    const fixedCostYear = id === "bio" ? i.bioLabourLakh * 1e5 : 0;
+    const stockKg = bioKgH * margin * i.hoursPerDay * i.bioStockDays;
+    const storeM2 = stockKg / Math.max(1, i.bioBulkDensity) / Math.max(0.1, i.bioStackHeightM) / (Math.max(5, i.bioStoreUsePct) / 100);
+    const storeSqft = storeM2 * SQFT_PER_M2;
+    const storeCostYear = storeSqft * i.storeRentSqft * 12;
+    const fixedCostYear = id === "bio" ? i.bioLabourLakh * 1e5 + storeCostYear : 0;
     const energyCostYear = costPerHour * hoursYear;
     const demandChargeYear = newKva * i.demandCharge * 12;
     const totalDemandKva = i.maxDemandKva + newKva;
@@ -245,6 +255,10 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
       bioKw,
       ashKgH: bioKgH * (i.bioAshPct / 100),
       auxKw,
+      stockKg,
+      storeM2,
+      storeSqft,
+      storeCostYear,
       pngScmH,
       pngKw,
       elecHeaterKw,
@@ -324,7 +338,7 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
   }
   warnings.push({
     level: "note",
-    text: `Biomass heater: about ${(Math.round(((bio.bioKgH * i.hoursPerDay) / 1000) * 10) / 10).toLocaleString("en-IN")} tonnes of fuel a day, roughly ${Math.max(1, Math.round((bio.bioKgH * hoursYear) / 1000 / 52 / TRUCK_T))} truckloads of ${TRUCK_T} tonnes a week, and ${Math.round(bio.ashKgH)} kg of ash an hour to remove.`,
+    text: `Biomass heater: about ${(Math.round(((bio.bioKgH * i.hoursPerDay) / 1000) * 10) / 10).toLocaleString("en-IN")} tonnes of fuel a day, roughly ${Math.max(1, Math.round((bio.bioKgH * hoursYear) / 1000 / 52 / TRUCK_T))} truckloads of ${TRUCK_T} tonnes a week, and ${Math.round(bio.ashKgH)} kg of ash an hour to remove. The stocking room for ${i.bioStockDays} days of fuel takes ${Math.round(bio.storeM2).toLocaleString("en-IN")} m² (${Math.round(bio.storeSqft).toLocaleString("en-IN")} sq ft) of floor.`,
   });
   warnings.push({
     level: "note",

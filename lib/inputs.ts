@@ -30,6 +30,10 @@ export type Inputs = {
   bioAshPct: number;
   bioAuxKwPerMw: number;
   bioLabourLakh: number;
+  bioStockDays: number;
+  bioBulkDensity: number;
+  bioStackHeightM: number;
+  bioStoreUsePct: number;
   // Electric heater
   elecEffPct: number;
   elecCapacityKw: number; // 0 = sized to the full duty
@@ -44,6 +48,7 @@ export type Inputs = {
   // Energy prices and power connection
   pngPrice: number;
   bioPrice: number;
+  storeRentSqft: number;
   powerSolar: number;
   powerOther: number;
   solarHoursPerDay: number;
@@ -106,6 +111,10 @@ export const DEFAULTS: Inputs = {
   bioAshPct: 8,
   bioAuxKwPerMw: 25,
   bioLabourLakh: 24,
+  bioStockDays: 10,
+  bioBulkDensity: 450,
+  bioStackHeightM: 3,
+  bioStoreUsePct: 60,
   elecEffPct: 98,
   elecCapacityKw: 0,
   sizingMarginPct: 25,
@@ -117,6 +126,7 @@ export const DEFAULTS: Inputs = {
   hpApproachK: 10,
   pngPrice: 115,
   bioPrice: 9,
+  storeRentSqft: 40,
   powerSolar: 5.15,
   powerOther: 6.5,
   solarHoursPerDay: 8,
@@ -217,6 +227,10 @@ export const GROUPS: Group[] = [
       { key: "bioAshPct", label: "Ash in fuel", unit: "%", step: 0.5, min: 0, max: 25 },
       { key: "bioAuxKwPerMw", label: "Fans, feeder and filter power", unit: "kW/MW heat", step: 1, min: 0, max: 80 },
       { key: "bioLabourLakh", label: "Operators and fuel handling", unit: "₹ lakh/yr", step: 1, min: 0 },
+      { key: "bioStockDays", label: "Fuel kept in stock", unit: "days", step: 1, min: 1, max: 60, help: "At the heater's rated burn. The stocking room is sized from this." },
+      { key: "bioBulkDensity", label: "Fuel bulk density", unit: "kg/m³", step: 25, min: 150, max: 900, help: "About 350 to 450 for briquettes, 650 to 750 for pellets." },
+      { key: "bioStackHeightM", label: "Stack height in the store", unit: "m", step: 0.25, min: 1, max: 8 },
+      { key: "bioStoreUsePct", label: "Floor under fuel", unit: "%", step: 5, min: 20, max: 95, help: "The rest is aisles, loader movement and fire gaps." },
     ],
   },
   {
@@ -248,6 +262,7 @@ export const GROUPS: Group[] = [
     fields: [
       { key: "pngPrice", label: "PNG today", unit: "₹/SCM", step: 1, min: 0 },
       { key: "bioPrice", label: "Biomass delivered", unit: "₹/kg", step: 0.25, min: 0 },
+      { key: "storeRentSqft", label: "Factory floor space in Noida", unit: "₹/sq ft/mo", step: 1, min: 0, help: "What the stocking room's floor could earn or would cost to rent. Charged to biomass as an opportunity cost." },
       { key: "powerSolar", label: "Power, solar hours", unit: "₹/kWh", step: 0.05, min: 0 },
       { key: "powerOther", label: "Power, other hours", unit: "₹/kWh", step: 0.05, min: 0 },
       { key: "solarHoursPerDay", label: "Running hours at solar rate", unit: "h/day", step: 1, min: 0, max: 24 },

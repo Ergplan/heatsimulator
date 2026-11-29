@@ -71,6 +71,9 @@ A fourth option: briquettes or pellets fired in a thermic fluid heater with a ba
 - Capital cost is per kW of heat and includes the bag filter, stack, feeding and fuel store.
 - CO₂ counts processing and transport of the fuel and the fan power; burning crop residue is counted as zero.
 - The financial model escalates the biomass price separately (default 3% a year).
+- Stocking room: stock = rated burn (average × sizing margin) × hours a day × days of stock (default 10).
+  Floor = stock ÷ bulk density (450 kg/m³) ÷ stack height (3 m) ÷ share of floor under fuel (60%).
+  That floor is charged at a Noida factory floor rent (default ₹40 per sq ft a month) as an opportunity cost.
 
 Defaults to replace with quotations: ₹9/kg delivered, 3,600 kcal/kg, ₹6,500 per kW of heat installed,
 ₹24 lakh a year for operators and fuel handling.

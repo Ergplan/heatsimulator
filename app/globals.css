@@ -88,9 +88,13 @@ details[open] > summary::after { content: "−"; }
 .shimmer { animation: flow 2.4s linear infinite; }
 .plume { animation: plume 3.2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center bottom; }
 @keyframes flow { to { stroke-dashoffset: -16; } }
+.fire { animation: fire 0.42s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center bottom; }
+.glow { animation: glow 1.8s ease-in-out infinite alternate; }
+@keyframes fire { from { opacity: 0.55; transform: scaleY(0.8); } to { opacity: 1; transform: scaleY(1); } }
+@keyframes glow { from { opacity: 0.55; } to { opacity: 1; } }
 @keyframes plume { from { transform: translateY(3px); opacity: 0.75; } to { transform: translateY(-4px); opacity: 1; } }
 .shimmer { stroke-dashoffset: 0; }
-@media (prefers-reduced-motion: reduce) { .flow, .shimmer, .plume { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .flow, .shimmer, .plume, .fire, .glow { animation: none; } }
 
 /* compare */
 .compare { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }

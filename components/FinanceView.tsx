@@ -346,7 +346,7 @@ export default function FinanceView({ inputs, set, model, finance, all }: { inpu
             </tbody>
           </table>
         </div>
-        <p className="foot">Costs include energy, the demand charge, operators and upkeep. Year 1 starts in December 2026. Capital cost is not in this table.</p>
+        <p className="foot">Costs include energy, the demand charge, operators, stocking room floor space and upkeep. Year 1 starts in December 2026. Capital cost is not in this table.</p>
       </section>
     </main>
   );

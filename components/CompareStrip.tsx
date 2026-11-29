@@ -53,7 +53,7 @@ export default function CompareStrip({ model, finance, system, setSystem, scenar
         );
       })}
       <p className="compare-foot">
-        Yearly cost uses today's prices and includes the demand charge and, for biomass, operators and fuel handling. Payback uses the “{scenarioName}” scenario from the financial model.
+        Yearly cost uses today's prices and includes the demand charge and, for biomass, operators, fuel handling and stocking room floor space. Payback uses the “{scenarioName}” scenario from the financial model.
       </p>
     </section>
   );

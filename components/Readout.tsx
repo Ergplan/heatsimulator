@@ -88,7 +88,21 @@ export default function Readout({ inputs, model, system }: { inputs: Inputs; mod
                 </tr>
                 <tr>
                   <th>Operators and fuel handling per year</th>
-                  <td className="num">₹{two(s.fixedCostYear / 1e7)} crore</td>
+                  <td className="num">₹{two((inputs.bioLabourLakh * 1e5) / 1e7)} crore</td>
+                </tr>
+                <tr>
+                  <th>Fuel held in stock, {inputs.bioStockDays} days at rated burn</th>
+                  <td className="num">{int(s.stockKg / 1000)} tonnes</td>
+                </tr>
+                <tr>
+                  <th>Stocking room floor</th>
+                  <td className="num">
+                    {int(s.storeM2)} m² ({int(s.storeSqft)} sq ft)
+                  </td>
+                </tr>
+                <tr>
+                  <th>Floor space cost per year at ₹{inputs.storeRentSqft}/sq ft a month</th>
+                  <td className="num">₹{one(s.storeCostYear / 1e5)} lakh</td>
                 </tr>
               </>
             ) : null}

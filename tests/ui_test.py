@@ -31,7 +31,7 @@ async def main():
         ok("Oil tank tag shows 205°C", "205°C" in t)
         ok("Thermic fluid supply 250°C and return 230°C are tagged", "250°C" in t and "230°C" in t)
         c0 = {s: num(await cost(s)) for s in ("png","elec","combo","bio")}
-        ok("Default yearly costs: PNG 13.76, electric 7.01, combo 6.37, biomass 3.39 crore", abs(c0["png"]-13.76)<0.02 and abs(c0["elec"]-7.01)<0.02 and abs(c0["combo"]-6.37)<0.02 and abs(c0["bio"]-3.39)<0.02, str(c0))
+        ok("Default yearly costs: PNG 13.76, electric 7.01, combo 6.37, biomass 3.47 crore", abs(c0["png"]-13.76)<0.02 and abs(c0["elec"]-7.01)<0.02 and abs(c0["combo"]-6.37)<0.02 and abs(c0["bio"]-3.47)<0.02, str(c0))
         ok("Four systems in the comparison strip", await pg.locator(".compare .sys").count() == 4)
         for sid, word in (("png","SCM/h"),("elec","Heater draw"),("combo","Heat pump"),("bio","Biomass burned")):
             await pg.click(f".sys-{sid}"); await pg.wait_for_timeout(250)
@@ -46,7 +46,22 @@ async def main():
         ok("Biomass view tags the stack at 180°C, fuel at 835 kg/h, ash and the dust limit", "180°C" in tb and "835 kg/h" in tb and "67 kg/h" in tb and "80 mg/Nm³" in tb)
         ok("Biomass results show fuel per day, efficiency and operators", "10.0 tonnes" in rb and "73%" in rb and "₹0.24 crore" in rb)
         ok("Biomass checks list the NCR fuel rule and truckloads", "UPPCB" in rb and "truckloads" in rb)
+        ok("Plant shows the stocking room (155 m², 125 t, 10 days), pellet feed and trucks", "155 m²" in tb and "125 t, 10 days" in tb and "Pellets fed to the heater" in tb and "4 a week" in tb)
+        ok("Results show the room floor and its Noida floor-space cost", "155 m² (1,665 sq ft)" in rb and "₹8.0 lakh" in rb and "₹40/sq ft" in rb, rb[rb.find("Stocking room floor"):rb.find("Stocking room floor")+90].replace("\n"," ").replace("\t"," "))
+        ok("Pellets move on the belt (animated) and the furnace fire is drawn", await pg.locator(".canvas svg polyline.flow[stroke='#E0AE55']").count() == 2 and await pg.locator(".canvas svg .fire").count() == 1)
+        await setin("bioStockDays", 20); tb2 = await tags()
+        ok("Doubling days of stock doubles the room to about 309 m²", "309 m²" in tb2 and "20 days" in tb2)
+        await setin("bioStockDays", 10)
+        await setin("storeRentSqft", 80)
+        ok("Doubling the floor rent adds about ₹8 lakh to biomass only", abs(num(await cost("bio")) - 3.55) < 0.011 and abs(num(await cost("elec")) - c0["elec"]) < 0.005, f"biomass {await cost('bio')}")
+        await setin("storeRentSqft", 40)
+        await pg.click(".sys-png"); await pg.wait_for_timeout(200)
+        ok("PNG view draws the burner flame port and gas train", await pg.locator(".canvas svg .fire").count() == 1 and await pg.locator(".canvas svg title:text-is('Safety shut-off valve')").count() == 2)
+        await pg.click(".sys-elec"); await pg.wait_for_timeout(200)
+        ok("Electric view draws glowing element bundles and terminal boxes", await pg.locator(".canvas svg .glow").count() == 1 and await pg.locator(".canvas svg title:text-is('Element terminal box')").count() == 3)
         await pg.click(".sys-combo"); await pg.wait_for_timeout(200)
+        ok("Heat pump view draws condenser fans and the compressor", await pg.locator(".canvas svg title:text-is('Condenser fans')").count() == 1 and await pg.locator(".canvas svg title:text-is('Heat pump compressor')").count() == 1)
+        ok("Every view tags the thermic fluid pump flow", "192 m³/h" in await tags())
 
         print("\n-- Inputs")
         await setin("pngPrice", 57.5)
@@ -62,7 +77,7 @@ async def main():
         ok("Solar-hours power price raised: electric cost rises, PNG unchanged", num(await cost("elec")) > c0["elec"] and abs(num(await cost("png")) - c0["png"]) < 0.005, f"electric {await cost('elec')}")
         await setin("powerSolar", 5.15)
         await setin("bioPrice", 18)
-        ok("Biomass price doubled to ₹18/kg: biomass cost rises to about ₹6.4 crore, others unchanged", abs(num(await cost("bio")) - 6.37) < 0.05 and abs(num(await cost("png")) - c0["png"]) < 0.005 and abs(num(await cost("elec")) - c0["elec"]) < 0.005, f"biomass {await cost('bio')}")
+        ok("Biomass price doubled to ₹18/kg: biomass cost rises to about ₹6.45 crore, others unchanged", abs(num(await cost("bio")) - 6.45) < 0.05 and abs(num(await cost("png")) - c0["png"]) < 0.005 and abs(num(await cost("elec")) - c0["elec"]) < 0.005, f"biomass {await cost('bio')}")
         await setin("bioPrice", 9)
         await pg.click(".sys-elec")
         await setin("demandCharge", 0); body0 = await pg.inner_text(".readout")
@@ -93,7 +108,7 @@ async def main():
         ok("Two charts drawn", await pg.locator(".finance svg").count() == 2)
         heads = [h.strip() for h in await pg.locator(".finance table.grid").nth(0).locator("thead th").all_inner_texts()]
         ok("Returns table compares electric, heat pump combination and biomass", heads[1:] == ["Electric heater","Electric heater + heat pump","Biomass heater"], ", ".join(heads[1:]))
-        ok("Price chart marks where biomass becomes cheaper than PNG", "Biomass cheaper above ₹28" in await pg.inner_text(".finance"))
+        ok("Price chart marks where biomass becomes cheaper than PNG", "Biomass cheaper above ₹29" in await pg.inner_text(".finance"))
         seen = {}
         for k, name in enumerate(chips):
             await pg.locator(".chips button").nth(k).click(); await pg.wait_for_timeout(300)

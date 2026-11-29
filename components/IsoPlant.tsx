@@ -9,7 +9,8 @@ const U = 27;
 const OX = 480;
 const OY = 190;
 const VW = 1250;
-const VH = 860;
+const VH = 900;
+const DEPTH = 18; // floor depth; the front strip holds the biomass stocking room and delivery bay
 
 type V3 = [number, number, number];
 type Rect = { x: number; y: number; w: number; h: number };
@@ -233,6 +234,37 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
 
   const items: Item[] = [];
   const add = (...it: Item[]) => items.push(...it);
+  const raw = (el: ReactNode, bounds?: Rect): Item => ({ kind: "raw", el, bounds });
+  /** Cladding bands round a vertical vessel. */
+  const bands = (cx: number, cy: number, r: number, zs: number[]) =>
+    raw(
+      <g>
+        {zs.map((z) => {
+          const [bx, by] = P(cx, cy, z);
+          const rx = r * U * 1.2247;
+          const ry = r * U * 0.7071;
+          return <path key={z} d={`M ${bx - rx} ${by} A ${rx} ${ry} 0 0 0 ${bx + rx} ${by}`} fill="none" stroke={INK} strokeOpacity={0.45} strokeWidth={0.9} />;
+        })}
+      </g>,
+    );
+  /** A window on a face in the plane y = const, glowing with the fire behind it. */
+  const fireWindow = (x0: number, x1: number, y: number, z0: number, z1: number, title: string) =>
+    raw(
+      <g>
+        <title>{title}</title>
+        <polygon points={pts([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]])} fill="#E8651A" stroke={INK} strokeWidth={0.9} />
+        <polygon className="fire" points={pts([[x0 + 0.06, y, z0 + 0.05], [x1 - 0.06, y, z0 + 0.05], [(x0 + x1) / 2, y, z1 - 0.05]])} fill="#FFD75A" />
+      </g>,
+    );
+  /** Lines drawn on a face in the plane y = const (cooling fins, louvres). */
+  const faceLines = (lines: [V3, V3][]) =>
+    raw(
+      <g>
+        {lines.map((l, k) => (
+          <polyline key={k} points={pts(l)} stroke={INK} strokeOpacity={0.5} strokeWidth={0.9} fill="none" />
+        ))}
+      </g>,
+    );
 
   // solar array along the back wall
   add({
@@ -261,9 +293,22 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
   add({ kind: "box", at: [3.2, 2.2, 0], size: [2.0, 2.0, 0.2], tone: "floor" });
   add({ kind: "cyl", at: [4.2, 3.2, 0.2], r: 1.15, h: 3.0, tone: pngOn ? "graphite" : "steel", ghost: !pngOn, title: "PNG thermic fluid heater" });
   add({ kind: "cyl", at: [4.2, 3.2, 3.2], r: 0.28, h: 3.2, tone: pngOn ? "dark" : "steel", ghost: !pngOn, title: "Flue stack" });
-  if (pngOn) add(plume([4.2, 3.2, 6.9], "#CBD3D8"));
+  if (pngOn) {
+    add(bands(4.2, 3.2, 1.15, [0.9, 1.7, 2.5]));
+    add(bands(4.2, 3.2, 0.28, [4.6, 5.6]));
+    add(plume([4.2, 3.2, 6.9], "#CBD3D8"));
+  }
   add({ kind: "box", at: [5.35, 2.8, 0.9], size: [0.9, 0.8, 0.7], tone: pngOn ? "gas" : "steel", ghost: !pngOn, title: "Gas burner" });
   add({ kind: "pipe", path: [[9.8, 1.6, 0.6], [9.8, 3.2, 0.6], [6.3, 3.2, 0.6], [6.3, 3.2, 1.0]], color: "#E3BE3F", width: 3.4, ghost: !pngOn });
+  if (pngOn) {
+    // gas train: slam-shut valve, then two safety shut-off valves before the burner
+    add({ kind: "box", at: [9.62, 2.1, 0.42], size: [0.36, 0.36, 0.36], tone: "gas", title: "Slam-shut valve" });
+    add({ kind: "box", at: [8.2, 3.02, 0.42], size: [0.36, 0.36, 0.36], tone: "gas", title: "Safety shut-off valve" });
+    add({ kind: "box", at: [7.3, 3.02, 0.42], size: [0.36, 0.36, 0.36], tone: "gas", title: "Safety shut-off valve" });
+    add(fireWindow(5.45, 5.8, 3.6, 1.05, 1.45, "Burner flame, seen through the sight port"));
+    add({ kind: "box", at: [5.7, 4.0, 0], size: [0.75, 0.6, 0.6], tone: "dark", title: "Combustion air blower" });
+    add({ kind: "pipe", path: [[6.08, 4.0, 0.45], [6.08, 3.6, 0.45], [6.08, 3.6, 1.2]], color: "#9AA5AE", width: 4, reverse: false });
+  }
 
   // dough press, fryer, hood
   add({ kind: "box", at: [12.1, 4.1, 0], size: [1.3, 1.0, 1.25], title: "Dough press" });
@@ -297,6 +342,11 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
   add({ kind: "pipe", path: [[6.2, 7.0, 2.6], [14.9, 7.0, 2.6], [14.9, 8.9, 2.6], [14.9, 8.9, 0.9]], temp: t.tfSupply });
   add({ kind: "pipe", path: [[15.7, 8.9, 0.9], [15.7, 8.9, 2.1], [15.7, 7.6, 2.1], [8.6, 7.6, 2.1]], temp: t.tfReturn });
 
+  add({ kind: "box", at: [13.0, 7.35, 1.85], size: [0.6, 0.5, 0.5], tone: "dark", title: "Thermic fluid circulation pump" });
+  add({ kind: "box", at: [13.6, 7.4, 1.9], size: [0.55, 0.4, 0.4], tone: "electric", title: "Pump motor" });
+  add({ kind: "pipe", path: [[14.9, 8.9, 1.68], [15.7, 8.9, 1.68]], temp: t.tfSupply, width: 2.6 });
+  add({ kind: "box", at: [14.72, 8.72, 1.5], size: [0.36, 0.36, 0.36], tone: "panel", title: "Three-way valve holding oil temperature" });
+
   // oil loop
   add({ kind: "pipe", path: [[14.5, 5.6, 0.6], [14.5, 8.5, 0.6]], temp: t.oilFromFryer, width: 4.4 });
   add({ kind: "pipe", path: [[16.1, 8.5, 0.6], [16.1, 5.6, 0.6]], temp: t.oilToFryer, width: 4.4 });
@@ -304,31 +354,125 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
   add({ kind: "box", at: [14.12, 6.5, 0], size: [0.75, 0.6, 0.5], tone: "dark", title: "Oil circulation pump" });
 
   // power room
-  add({ kind: "pipe", path: [[0, 12.25, 1.75], [1.2, 12.25, 1.75]], color: INK, width: 1.6, flow: false, ghost: !powerOn });
+  add({ kind: "pipe", path: [[0, 12.25, 1.92], [2.5, 12.25, 1.92]], color: INK, width: 1.6, flow: false, ghost: !powerOn });
   add({ kind: "box", at: [1.2, 11.5, 0], size: [1.7, 1.5, 1.6], tone: powerOn ? "dark" : "steel", ghost: !powerOn, title: "Transformer" });
+  if (powerOn) {
+    for (const bx of [1.6, 2.05, 2.5]) add({ kind: "cyl", at: [bx, 12.25, 1.6], r: 0.07, h: 0.32, title: "HT bushing" });
+    add(faceLines([1.4, 1.62, 1.84, 2.06, 2.28, 2.5, 2.72].map((fx) => [[fx, 13.0, 0.2], [fx, 13.0, 1.35]] as [V3, V3])));
+  }
   add({ kind: "box", at: [3.5, 11.3, 0], size: [0.8, 1.8, 2.1], tone: elecOn ? "panel" : "steel", ghost: !elecOn, title: "Thyristor control panel" });
   add({ kind: "pipe", path: [[6.2, 11.9, 1.5], [6.2, 11.9, 2.6], [6.2, 7.0, 2.6]], temp: t.tfSupply, ghost: !elecOn });
   add({ kind: "box", at: [5.7, 11.2, 0], size: [3.4, 1.4, 0.3], tone: "dark", ghost: !elecOn });
   add({ kind: "box", at: [5.8, 11.3, 0.3], size: [3.2, 1.2, 1.2], tone: elecOn ? "electric" : "steel", ghost: !elecOn, title: "Electric thermic fluid heater" });
   add({ kind: "pipe", path: [[8.6, 7.6, 2.1], [8.6, 11.9, 2.1], [8.6, 11.9, 1.5]], temp: t.tfReturn, ghost: !elecOn });
   if (elecOn) {
-    add({ kind: "pipe", path: [[2.9, 12.5, 0.06], [3.5, 12.5, 0.06]], color: INK, width: 2, flow: false });
-    add({ kind: "pipe", path: [[4.3, 12.6, 0.06], [5.7, 12.6, 0.06]], color: INK, width: 2, flow: false });
+    // heating element bundles glowing through the casing, each with its terminal box
+    add(
+      raw(
+        <g className="glow">
+          <title>Heating element bundles</title>
+          {[11.6, 11.9, 12.2].map((gy) => (
+            <polyline key={gy} points={pts([[6.05, gy, 1.5], [8.75, gy, 1.5]])} stroke={tempColor(t.film)} strokeWidth={2.4} strokeLinecap="round" fill="none" />
+          ))}
+        </g>,
+      ),
+    );
+    for (const tx of [6.1, 7.15, 8.2]) add({ kind: "box", at: [tx, 12.5, 0.75], size: [0.6, 0.22, 0.6], tone: "panel", title: "Element terminal box" });
+    add(faceLines([0.6, 1.0, 1.4, 1.8].map((fz) => [[3.6, 13.1, fz], [4.2, 13.1, fz]] as [V3, V3])));
+    add({ kind: "pipe", path: [[2.9, 12.5, 0.08], [3.5, 12.5, 0.08]], color: "#35A06B", width: 3 });
+    add({ kind: "pipe", path: [[4.3, 12.85, 0.08], [5.7, 12.85, 0.08]], color: "#35A06B", width: 3 });
   }
 
   // biomass yard
   add({ kind: "pipe", path: [[11.4, 11.6, 2.4], [11.4, 11.6, 2.6], [11.4, 7.0, 2.6]], temp: t.tfSupply, ghost: !bioOn, free: !bioOn });
   add({ kind: "pipe", path: [[12.4, 7.6, 2.1], [12.4, 11.2, 2.1]], temp: t.tfReturn, ghost: !bioOn, free: !bioOn });
+  if (bioOn) {
+    add({ kind: "box", at: [10.15, 12.0, 0], size: [0.55, 0.6, 0.55], tone: "dark", title: "Combustion air fan" });
+    add({ kind: "pipe", path: [[10.7, 12.3, 0.3], [10.85, 12.3, 0.3]], color: "#9AA5AE", width: 4, flow: false });
+  }
   add({ kind: "box", at: [10.8, 11.2, 0], size: [2.2, 1.8, 2.4], tone: bioOn ? "bio" : "steel", ghost: !bioOn, free: !bioOn, title: "Biomass thermic fluid heater" });
+  if (bioOn) {
+    add(faceLines([[[10.8, 13.0, 1.25], [13.0, 13.0, 1.25]], [[13.0, 11.2, 1.25], [13.0, 13.0, 1.25]]]));
+    add(fireWindow(12.5, 12.88, 13.0, 0.4, 0.95, "Furnace grate, seen through the fire door"));
+    // feed hopper on the furnace front, filled with pellets
+    add({ kind: "box", at: [11.55, 13.0, 1.45], size: [0.85, 0.45, 0.75], title: "Feed hopper and screw feeder" });
+    add(raw(<polygon points={pts([[11.62, 13.06, 2.2], [12.33, 13.06, 2.2], [12.33, 13.39, 2.2], [11.62, 13.39, 2.2]])} fill="#B8894A" stroke={INK} strokeWidth={0.7} />));
+  }
   add({ kind: "pipe", path: [[13.0, 12.1, 2.0], [13.8, 12.1, 2.0]], temp: t.bioFlue, width: 7, ghost: !bioOn, free: !bioOn });
   if (bioOn) for (const [lx, ly] of [[13.9, 11.6], [15.1, 11.6], [13.9, 12.6], [15.1, 12.6]]) add({ kind: "pipe", path: [[lx, ly, 0], [lx, ly, 0.9]], color: "#5E6E76", width: 1.6, flow: false });
   add({ kind: "box", at: [14.05, 11.65, 0], size: [0.9, 0.9, 0.55], tone: bioOn ? "dark" : "steel", ghost: !bioOn, free: !bioOn, title: "Ash bin" });
+  if (bioOn) {
+    // dust hopper under the bag filter, dropping into the ash bin
+    add(
+      raw(
+        <g>
+          <title>Dust hopper</title>
+          <polygon points={pts([[13.8, 12.7, 0.9], [15.2, 12.7, 0.9], [14.75, 12.4, 0.55], [14.25, 12.4, 0.55]])} fill="#D3DBD9" stroke={INK} strokeWidth={0.9} />
+          <polygon points={pts([[15.2, 11.5, 0.9], [15.2, 12.7, 0.9], [14.75, 12.4, 0.55], [14.75, 11.9, 0.55]])} fill="#B7C3C1" stroke={INK} strokeWidth={0.9} />
+        </g>,
+      ),
+    );
+  }
   add({ kind: "box", at: [13.8, 11.5, 0.9], size: [1.4, 1.2, 1.7], tone: "steel", ghost: !bioOn, free: !bioOn, title: "Bag filter" });
-  add({ kind: "pipe", path: [[15.2, 12.1, 1.4], [16.1, 12.1, 1.4]], temp: t.bioFlue, width: 7, ghost: !bioOn, free: !bioOn });
+  if (bioOn) add(faceLines([14.08, 14.36, 14.64, 14.92].map((fx) => [[fx, 12.7, 1.05], [fx, 12.7, 2.45]] as [V3, V3])));
+  if (bioOn) {
+    add({ kind: "pipe", path: [[15.2, 12.1, 1.4], [15.75, 12.1, 1.4], [15.75, 12.1, 0.6]], temp: t.bioFlue, width: 7 });
+    add({ kind: "box", at: [15.45, 11.8, 0], size: [0.6, 0.6, 0.6], tone: "dark", title: "Induced draught fan" });
+    add({ kind: "pipe", path: [[16.05, 12.1, 0.3], [16.2, 12.1, 0.3]], temp: t.bioFlue, width: 7, flow: false });
+  } else add({ kind: "pipe", path: [[15.2, 12.1, 1.4], [16.1, 12.1, 1.4]], ghost: true, free: true });
   add({ kind: "cyl", at: [16.4, 12.1, 0], r: 0.3, h: 5.8, tone: bioOn ? "dark" : "steel", ghost: !bioOn, free: !bioOn, title: "Biomass flue stack" });
-  if (bioOn) add(plume([16.4, 12.1, 6.3], "#D5D2C8"));
-  add({ kind: "box", at: [10.9, 13.9, 0], size: [2.4, 1.2, 0.8], tone: bioOn ? "wood" : "steel", ghost: !bioOn, free: !bioOn, title: "Briquette store" });
-  add({ kind: "pipe", path: [[12.0, 13.9, 0.8], [12.0, 13.0, 1.6]], color: "#A77E45", width: 6, ghost: !bioOn, free: !bioOn });
+  if (bioOn) {
+    add(bands(16.4, 12.1, 0.3, [2.4, 3.6, 4.8]));
+    add(plume([16.4, 12.1, 6.3], "#D5D2C8"));
+  }
+  // stocking room: footprint grows with the floor area the model calls for
+  const bio = model.systems.bio;
+  const roomL = Math.max(1.9, Math.min(6.3, bio.storeM2 / 30));
+  const pileH = Math.max(0.5, Math.min(1.25, inputs.bioStackHeightM * 0.4));
+  const trucksWeek = Math.max(1, Math.round((bio.bioKgH * model.hoursYear) / 1000 / 52 / 15));
+  if (bioOn) {
+    // inclined belt carrying pellets from the stack up to the feed hopper
+    const belt: V3[] = [[12.0, 16.7, pileH + 0.05], [12.0, 13.25, 2.5]];
+    for (const [ly, lz] of [[15.3, 1.75], [14.2, 2.12]]) add({ kind: "pipe", path: [[12.0, ly, 0], [12.0, ly, lz]], color: "#5E6E76", width: 1.6, flow: false });
+    add(
+      raw(
+        <g>
+          <title>Belt conveyor carrying pellets to the heater</title>
+          <polyline points={pts(belt)} stroke={INK} strokeWidth={11} strokeLinecap="round" fill="none" />
+          <polyline points={pts(belt)} stroke="#6B7780" strokeWidth={8.6} strokeLinecap="round" fill="none" />
+          <polyline className="flow" points={pts(belt)} stroke="#E0AE55" strokeWidth={4.8} strokeDasharray="0.1 7.9" strokeLinecap="round" fill="none" />
+          <polyline className="flow" points={pts([[12.0, 13.25, 2.5], [12.0, 13.22, 2.22]])} stroke="#E0AE55" strokeWidth={3.6} strokeDasharray="0.1 7.9" strokeLinecap="round" fill="none" />
+        </g>,
+        boxBounds([11.8, 13.2, 1.3], [0.4, 3.4, 1.3]),
+      ),
+    );
+    add({ kind: "box", at: [10.8, 16.1, 0], size: [roomL - 0.4, 1.3, pileH], tone: "wood", title: "Pellet stack" });
+    add(
+      raw(
+        <g>
+          {[16.35, 16.65, 16.95, 17.2].map((py) => (
+            <polyline key={py} points={pts([[10.95, py, pileH], [10.25 + roomL, py, pileH]])} stroke="#7A5524" strokeWidth={2.6} strokeDasharray="0.1 5.9" strokeLinecap="round" fill="none" />
+          ))}
+        </g>,
+      ),
+    );
+  }
+  add({ kind: "box", at: [10.6, 15.9, 0], size: [roomL, 1.7, 1.7], tone: "steel", ghost: !bioOn, free: !bioOn, opacity: 0.3, title: "Biomass stocking room" });
+  if (bioOn) {
+    // delivery truck tipping pellets at the stocking room
+    for (const wx of [18.1, 19.5, 20.75]) add({ kind: "box", at: [wx, 17.45, 0], size: [0.4, 0.15, 0.4], tone: "dark" });
+    add({ kind: "box", at: [17.8, 16.4, 0.4], size: [2.3, 1.1, 1.15], tone: "wood", title: "Pellet delivery truck, 15 tonnes" });
+    add(
+      raw(
+        <g>
+          {[16.6, 16.9, 17.2].map((py) => (
+            <polyline key={py} points={pts([[17.95, py, 1.55], [19.95, py, 1.55]])} stroke="#7A5524" strokeWidth={2.6} strokeDasharray="0.1 5.9" strokeLinecap="round" fill="none" />
+          ))}
+        </g>,
+      ),
+    );
+    add({ kind: "box", at: [20.25, 16.5, 0.3], size: [0.85, 0.9, 1.05], tone: "dark", title: "Truck cab" });
+  } else add({ kind: "pipe", path: [[12.0, 15.9, 1.3], [12.0, 13.0, 2.4]], ghost: true, free: true });
 
   // heat recovery
   add({ kind: "cyl", at: [25.6, 6.8, 0], r: 0.8, h: 2.2, title: "Fresh oil day tank" });
@@ -337,8 +481,26 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
   add({ kind: "box", at: [23.4, 8.6, 0.2], size: [1.4, 0.8, 0.6], tone: hpOn ? "pump" : "steel", ghost: !hpOn, title: "Fresh oil preheater" });
   add({ kind: "box", at: [19.4, 10.6, 0], size: [3.2, 1.7, 1.9], tone: hpOn ? "pump" : "steel", ghost: !hpOn, title: "High-temperature heat pump" });
   if (hpOn) {
-    const [fx, fy] = P(21.4, 11.45, 1.9);
-    add({ kind: "raw", el: <ellipse cx={fx} cy={fy} rx={0.45 * U * 1.2247} ry={0.45 * U * 0.7071} fill="#6B3FA0" stroke={INK} strokeWidth={0.9} /> });
+    add(
+      raw(
+        <g>
+          <title>Condenser fans</title>
+          {[21.15, 22.0].map((fxp) => {
+            const [fx, fy] = P(fxp, 11.45, 1.9);
+            return (
+              <g key={fxp}>
+                <ellipse cx={fx} cy={fy} rx={0.34 * U * 1.2247} ry={0.34 * U * 0.7071} fill="#6B3FA0" stroke={INK} strokeWidth={0.9} />
+                <ellipse cx={fx} cy={fy} rx={0.09 * U * 1.2247} ry={0.09 * U * 0.7071} fill="#C1ABE2" stroke={INK} strokeWidth={0.7} />
+              </g>
+            );
+          })}
+        </g>,
+      ),
+    );
+    add(faceLines([0.45, 0.7, 0.95, 1.2, 1.45].map((fz) => [[19.65, 12.3, fz], [21.3, 12.3, fz]] as [V3, V3])));
+    add({ kind: "pipe", path: [[22.0, 12.8, 0.7], [22.0, 12.3, 0.7]], temp: t.hpSink, width: 2.6, flow: false });
+    add({ kind: "cyl", at: [22.0, 13.15, 0], r: 0.36, h: 1.05, tone: "pump", title: "Heat pump compressor" });
+    add(bands(22.0, 13.15, 0.36, [0.45]));
   }
   add({ kind: "pipe", path: [[22.6, 11.1, 1.2], [24.1, 11.1, 1.2], [24.1, 9.4, 1.2], [24.1, 9.4, 0.8]], temp: t.hpSink, width: 3.4, ghost: !hpOn });
   add({ kind: "pipe", path: [[22.6, 11.9, 1.2], [27.3, 11.9, 1.2]], temp: otherOnHp ? t.otherLoad : t.ambient, width: 3.4, ghost: !otherOnHp });
@@ -357,6 +519,7 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
     { at: [21.0, 7.6, 0.4], temp: oilFeed, label: hpOn ? "Preheated oil feed" : "Oil feed" },
     { at: [1.6, 1.5, 4.9], temp: t.expansion, label: "Expansion tank" },
   ];
+  labels.push({ at: [13.5, 7.85, 2.1], value: `${int(model.tfFlowM3H)} m³/h`, label: "Thermic fluid pump", color: "#35434D", dir: [-0.2, 1] });
   if (powerOn) labels.push({ at: [24.9, 0.75, 0.5], value: `₹${inputs.powerSolar.toFixed(2)}/kWh`, label: "Power in solar hours", color: "#2C4E73", dir: [0.6, -1] });
   if (pngOn) {
     labels.push({ at: [4.2, 3.2, 6.4], temp: t.flue, label: "Flue gas at stack" });
@@ -368,7 +531,9 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
   }
   if (bioOn) {
     labels.push({ at: [16.4, 12.1, 5.8], temp: t.bioFlue, label: "Flue gas at stack" });
-    labels.push({ at: [12.1, 14.5, 0.8], value: `${int(s.bioKgH)} kg/h`, label: "Biomass burned", color: BIO_COLOR, dir: [-1, -0.5] });
+    labels.push({ at: [12.0, 14.8, 1.95], value: `${int(s.bioKgH)} kg/h`, label: "Pellets fed to the heater", color: BIO_COLOR, dir: [-1, -0.3] });
+    labels.push({ at: [19.0, 17.5, 1.55], value: `${trucksWeek} a week`, label: "Pellet trucks, 15 t each", color: BIO_COLOR, dir: [0.5, 1] });
+    labels.push({ at: [10.6 + roomL / 2, 17.6, 1.7], value: `${int(s.storeM2)} m²`, label: `Stocking room: ${int(s.stockKg / 1000)} t, ${inputs.bioStockDays} days`, color: BIO_COLOR, dir: [0.3, 1] });
     labels.push({ at: [14.5, 12.7, 1.8], value: "80 mg/Nm³", label: "Dust limit after bag filter", color: "#596570", dir: [0.6, 1] });
     labels.push({ at: [14.5, 12.55, 0.3], value: `${int(s.ashKgH)} kg/h`, label: "Ash to remove", color: "#35434D", dir: [0, 1] });
   }
@@ -382,8 +547,8 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
   const placed = place(labels, items);
 
   const grid: V3[][] = [];
-  for (let gx = 0; gx <= 28; gx += 2) grid.push([[gx, 0, 0], [gx, 16, 0]]);
-  for (let gy = 0; gy <= 16; gy += 2) grid.push([[0, gy, 0], [28, gy, 0]]);
+  for (let gx = 0; gx <= 28; gx += 2) grid.push([[gx, 0, 0], [gx, DEPTH, 0]]);
+  for (let gy = 0; gy <= DEPTH; gy += 2) grid.push([[0, gy, 0], [28, gy, 0]]);
 
   return (
     <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={`Isometric view of the fryer line heated by ${NAME_IN_VIEW[system]}, with the temperature at each point`}>
@@ -403,9 +568,9 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
       </defs>
 
       {/* floor */}
-      <polygon points={pts([[0, 0, 0], [28, 0, 0], [28, 16, 0], [0, 16, 0]])} fill="#E3EAE7" stroke="#9BAAA6" strokeWidth={1.2} />
-      <polygon points={pts([[0, 16, 0], [28, 16, 0], [28, 16, -0.35], [0, 16, -0.35]])} fill="#C3CECB" stroke="#9BAAA6" />
-      <polygon points={pts([[28, 0, 0], [28, 16, 0], [28, 16, -0.35], [28, 0, -0.35]])} fill="#AEBBB8" stroke="#9BAAA6" />
+      <polygon points={pts([[0, 0, 0], [28, 0, 0], [28, DEPTH, 0], [0, DEPTH, 0]])} fill="#E3EAE7" stroke="#9BAAA6" strokeWidth={1.2} />
+      <polygon points={pts([[0, DEPTH, 0], [28, DEPTH, 0], [28, DEPTH, -0.35], [0, DEPTH, -0.35]])} fill="#C3CECB" stroke="#9BAAA6" />
+      <polygon points={pts([[28, 0, 0], [28, DEPTH, 0], [28, DEPTH, -0.35], [28, 0, -0.35]])} fill="#AEBBB8" stroke="#9BAAA6" />
       {grid.map((g, k) => (
         <polyline key={k} points={pts(g)} stroke="#D3DCD9" strokeWidth={0.8} fill="none" />
       ))}
@@ -414,9 +579,10 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
       <FloorText at={[0.9, 15.7]}>Power room</FloorText>
       <FloorText at={[5.4, 1.3]}>Heater yard</FloorText>
       <FloorText at={[13.6, 3.0]}>Fryer line</FloorText>
-      <polygon points={pts([[10.3, 10.4, 0], [17.2, 10.4, 0], [17.2, 15.4, 0], [10.3, 15.4, 0]])} fill="#EFE6D2" stroke="#C9B58A" strokeDasharray="5 4" />
+      <polygon points={pts([[10.3, 10.4, 0], [17.2, 10.4, 0], [17.2, 17.8, 0], [10.3, 17.8, 0]])} fill="#EFE6D2" stroke="#C9B58A" strokeDasharray="5 4" />
+      <polygon points={pts([[17.5, 15.9, 0], [21.6, 15.9, 0], [21.6, 17.8, 0], [17.5, 17.8, 0]])} fill="#EFE6D2" stroke="#C9B58A" strokeDasharray="5 4" />
       <FloorText at={[22.6, 14.3]}>Heat recovery</FloorText>
-      <FloorText at={[10.6, 15.95]}>Biomass yard</FloorText>
+      <FloorText at={[12.9, 15.6]}>Biomass yard</FloorText>
 
       {items.map(renderItem)}
 
