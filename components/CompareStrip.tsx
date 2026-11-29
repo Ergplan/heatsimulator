@@ -5,13 +5,13 @@ import { SYSTEM_NAME, type Model, type SystemId } from "@/lib/model";
 import { SCENARIOS, type Finance } from "@/lib/finance";
 import { crore, int, months, two } from "@/lib/format";
 
-const ORDER: SystemId[] = ["png", "elec", "combo"];
+const ORDER: SystemId[] = ["png", "elec", "combo", "bio"];
 
 export default function CompareStrip({ model, finance, system, setSystem, scenario }: { model: Model; finance: Finance; system: SystemId; setSystem: (s: SystemId) => void; scenario: ScenarioId }) {
   const png = model.systems.png;
   const scenarioName = SCENARIOS.find((s) => s.id === scenario)?.name ?? "";
   return (
-    <section className="compare" aria-label="Compare the three heating systems">
+    <section className="compare" aria-label="Compare the four heating systems">
       {ORDER.map((id) => {
         const s = model.systems[id];
         const alt = id === "png" ? null : finance.alts[id];
@@ -29,9 +29,7 @@ export default function CompareStrip({ model, finance, system, setSystem, scenar
               <span className="row">
                 <span className="k">Energy in</span>
                 <span className="v num">
-                  {s.pngScmH > 0.5 ? `${int(s.pngScmH)} SCM/h` : ""}
-                  {s.pngScmH > 0.5 && s.powerKw > 0.5 ? " + " : ""}
-                  {s.powerKw > 0.5 ? `${int(s.powerKw)} kW` : ""}
+                  {[s.pngScmH > 0.5 ? `${int(s.pngScmH)} SCM/h` : "", s.bioKgH > 0.5 ? `${int(s.bioKgH)} kg/h` : "", s.powerKw > 0.5 ? `${int(s.powerKw)} kW` : ""].filter(Boolean).join(" + ")}
                 </span>
               </span>
               <span className="row">
@@ -55,7 +53,7 @@ export default function CompareStrip({ model, finance, system, setSystem, scenar
         );
       })}
       <p className="compare-foot">
-        Yearly cost uses today's PNG price and includes the demand charge. Payback uses the “{scenarioName}” scenario from the financial model.
+        Yearly cost uses today's prices and includes the demand charge and, for biomass, operators and fuel handling. Payback uses the “{scenarioName}” scenario from the financial model.
       </p>
     </section>
   );

@@ -511,7 +511,7 @@ export default function DroneView({ inputs, model, system }: { inputs: Inputs; m
 
   return (
     <main className="drone">
-      {system === "png" ? <p className="drone-note">The fly-by runs the electric heater. The PNG heater is shown on standby.</p> : null}
+      {system === "png" || system === "bio" ? <p className="drone-note">The fly-by runs the electric heater. The PNG heater is shown on standby{system === "bio" ? " and the biomass heater is not drawn" : ""}.</p> : null}
       <div className="cockpit">
         <div className="viewport">
           <div className="gl" ref={mount} aria-label="Drone view of the thermic fluid loop. Drag to look around." />

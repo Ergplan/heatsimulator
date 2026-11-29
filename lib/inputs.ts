@@ -23,6 +23,13 @@ export type Inputs = {
   flueC: number;
   radiationLossPct: number;
   pngNcv: number;
+  // Biomass heater
+  bioGcv: number;
+  bioFlueC: number;
+  bioOtherLossPct: number;
+  bioAshPct: number;
+  bioAuxKwPerMw: number;
+  bioLabourLakh: number;
   // Electric heater
   elecEffPct: number;
   elecCapacityKw: number; // 0 = sized to the full duty
@@ -36,6 +43,7 @@ export type Inputs = {
   hpApproachK: number;
   // Energy prices and power connection
   pngPrice: number;
+  bioPrice: number;
   powerSolar: number;
   powerOther: number;
   solarHoursPerDay: number;
@@ -46,9 +54,11 @@ export type Inputs = {
   gridEf: number;
   greenPowerPct: number;
   pngCo2: number;
+  bioCo2: number;
   // Capital cost
   elecCapexPerKw: number;
   hpCapexPerKw: number;
+  bioCapexPerKw: number;
   loadEnhancementPerKva: number;
   transformerLakh: number;
   // Finance
@@ -58,9 +68,11 @@ export type Inputs = {
   discountPct: number;
   pngEscPct: number;
   powerEscPct: number;
+  bioEscPct: number;
   leadMonths: number;
   maintElecPct: number;
   maintHpPct: number;
+  maintBioPct: number;
   keepPngStandby: number; // 1 = switch each month to the cheaper fuel
 };
 
@@ -88,6 +100,12 @@ export const DEFAULTS: Inputs = {
   flueC: 290,
   radiationLossPct: 2,
   pngNcv: 8500,
+  bioGcv: 3600,
+  bioFlueC: 180,
+  bioOtherLossPct: 17,
+  bioAshPct: 8,
+  bioAuxKwPerMw: 25,
+  bioLabourLakh: 24,
   elecEffPct: 98,
   elecCapacityKw: 0,
   sizingMarginPct: 25,
@@ -98,6 +116,7 @@ export const DEFAULTS: Inputs = {
   hpCarnotPct: 50,
   hpApproachK: 10,
   pngPrice: 115,
+  bioPrice: 8,
   powerSolar: 5.15,
   powerOther: 6.5,
   solarHoursPerDay: 8,
@@ -107,8 +126,10 @@ export const DEFAULTS: Inputs = {
   gridEf: 0.72,
   greenPowerPct: 60,
   pngCo2: 2.0,
+  bioCo2: 0.05,
   elecCapexPerKw: 10000,
   hpCapexPerKw: 60000,
+  bioCapexPerKw: 6500,
   loadEnhancementPerKva: 5000,
   transformerLakh: 25,
   scenario: "jun70",
@@ -117,9 +138,11 @@ export const DEFAULTS: Inputs = {
   discountPct: 12,
   pngEscPct: 0,
   powerEscPct: 1,
+  bioEscPct: 3,
   leadMonths: 6,
   maintElecPct: 1,
   maintHpPct: 3,
+  maintBioPct: 4,
   keepPngStandby: 1,
 };
 
@@ -184,6 +207,19 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    id: "bio",
+    title: "Biomass heater",
+    note: "Briquettes or pellets fired in a thermic fluid heater with a bag filter. It carries the full heat duty.",
+    fields: [
+      { key: "bioGcv", label: "Fuel heat value (gross)", unit: "kcal/kg", step: 50, min: 2500, max: 5000 },
+      { key: "bioFlueC", label: "Flue gas at stack", unit: "°C", step: 5, min: 120, max: 350 },
+      { key: "bioOtherLossPct", label: "Moisture, unburnt fuel and casing losses", unit: "%", step: 0.5, min: 5, max: 35, help: "Efficiency is 100% less this and the stack loss." },
+      { key: "bioAshPct", label: "Ash in fuel", unit: "%", step: 0.5, min: 0, max: 25 },
+      { key: "bioAuxKwPerMw", label: "Fans, feeder and filter power", unit: "kW/MW heat", step: 1, min: 0, max: 80 },
+      { key: "bioLabourLakh", label: "Operators and fuel handling", unit: "₹ lakh/yr", step: 1, min: 0 },
+    ],
+  },
+  {
     id: "elec",
     title: "Electric heater",
     note: "Set capacity to 0 to size the heater for the full duty. A smaller figure leaves the rest on PNG.",
@@ -211,6 +247,7 @@ export const GROUPS: Group[] = [
     title: "Energy prices and connection",
     fields: [
       { key: "pngPrice", label: "PNG today", unit: "₹/SCM", step: 1, min: 0 },
+      { key: "bioPrice", label: "Biomass delivered", unit: "₹/kg", step: 0.25, min: 0 },
       { key: "powerSolar", label: "Power, solar hours", unit: "₹/kWh", step: 0.05, min: 0 },
       { key: "powerOther", label: "Power, other hours", unit: "₹/kWh", step: 0.05, min: 0 },
       { key: "solarHoursPerDay", label: "Running hours at solar rate", unit: "h/day", step: 1, min: 0, max: 24 },
@@ -226,6 +263,7 @@ export const GROUPS: Group[] = [
       { key: "greenPowerPct", label: "Green share of power", unit: "%", step: 5, min: 0, max: 100 },
       { key: "gridEf", label: "Grid emission factor", unit: "kg/kWh", step: 0.01, min: 0, max: 1.2 },
       { key: "pngCo2", label: "PNG emission factor", unit: "kg/SCM", step: 0.05, min: 1, max: 3 },
+      { key: "bioCo2", label: "Biomass emission factor", unit: "kg/kg", step: 0.01, min: 0, max: 2, help: "Processing and transport only. CO₂ from burning crop residue is counted as zero." },
     ],
   },
   {
@@ -235,6 +273,7 @@ export const GROUPS: Group[] = [
     fields: [
       { key: "elecCapexPerKw", label: "Electric heater, installed", unit: "₹/kW", step: 500, min: 0 },
       { key: "hpCapexPerKw", label: "Heat pump, installed", unit: "₹/kW heat", step: 2500, min: 0 },
+      { key: "bioCapexPerKw", label: "Biomass heater, installed", unit: "₹/kW heat", step: 250, min: 0, help: "Includes bag filter, stack, fuel feeding and fuel store." },
       { key: "loadEnhancementPerKva", label: "Transformer and load enhancement", unit: "₹/kVA", step: 250, min: 0, help: "Charged on the load above today's contract demand." },
       { key: "transformerLakh", label: "Fixed electrical works", unit: "₹ lakh", step: 5, min: 0, help: "Added only when the new load exceeds the spare contract demand." },
     ],
@@ -249,8 +288,10 @@ export const GROUPS: Group[] = [
       { key: "discountPct", label: "Discount rate", unit: "%", step: 0.5, min: 0, max: 30 },
       { key: "pngEscPct", label: "PNG escalation after the path", unit: "%/yr", step: 0.5, min: -5, max: 15 },
       { key: "powerEscPct", label: "Power escalation", unit: "%/yr", step: 0.5, min: -5, max: 15 },
+      { key: "bioEscPct", label: "Biomass price escalation", unit: "%/yr", step: 0.5, min: -5, max: 15 },
       { key: "maintElecPct", label: "Electric heater upkeep", unit: "% of cost/yr", step: 0.5, min: 0, max: 10 },
       { key: "maintHpPct", label: "Heat pump upkeep", unit: "% of cost/yr", step: 0.5, min: 0, max: 10 },
+      { key: "maintBioPct", label: "Biomass heater upkeep", unit: "% of cost/yr", step: 0.5, min: 0, max: 15 },
       { key: "keepPngStandby", label: "Keep PNG as standby and run the cheaper fuel each month", unit: "", toggle: true, help: "Keeps the PNG heater as standby and runs it in months when it is cheaper." },
     ],
   },

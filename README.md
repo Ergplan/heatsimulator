@@ -60,3 +60,26 @@ cold start. Two inputs under "Thermic fluid loop" set how fast the plant respond
 (default 6 m³) and oil held in the fryer and its loop (default 8,000 kg). Replace both with site values.
 
 `npx tsx scripts/dyn.ts` prints the model's response to a set of test moves.
+
+## Biomass heater
+
+A fourth option: briquettes or pellets fired in a thermic fluid heater with a bag filter, carrying the full duty.
+
+- Efficiency = 100% less stack loss (0.065% per K of flue gas above ambient) less a single figure for moisture,
+  unburnt fuel and casing losses (default 17%), which gives about 73% on gross heat value.
+- Running cost = fuel + fan, feeder and filter power + demand charge on that load + operators and fuel handling.
+- Capital cost is per kW of heat and includes the bag filter, stack, feeding and fuel store.
+- CO₂ counts processing and transport of the fuel and the fan power; burning crop residue is counted as zero.
+- The financial model escalates the biomass price separately (default 3% a year).
+
+Defaults to replace with quotations: ₹8/kg delivered, 3,600 kcal/kg, ₹6,500 per kW of heat installed,
+₹24 lakh a year for operators and fuel handling.
+
+Rule to confirm before ordering: the NCR approved fuel list allows biomass pellets and briquettes for industrial
+boilers outside Delhi, with particulate emissions held to 80 mg/Nm³. Check with UPPCB that a thermic fluid heater
+is covered and have the consent to operate revised.
+
+## Tests
+
+- `npx tsx tests/model.test.ts` checks the heat, biomass, financial and dynamic models.
+- `python3 tests/ui_test.py [url]` drives the built app in a browser (needs Playwright and Chrome).

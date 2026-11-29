@@ -1,5 +1,5 @@
 import type { Inputs, ScenarioId } from "./inputs";
-import { computeModel, type SystemId } from "./model";
+import { ALT_IDS, computeModel, type AltId } from "./model";
 
 export const SCENARIOS: { id: ScenarioId; name: string; detail: string }[] = [
   { id: "feb70", name: "₹70 by February 2027", detail: "Straight fall from today's price to ₹70 in February 2027, then flat." },
@@ -44,7 +44,7 @@ export function pngPath(i: Inputs, scenario: ScenarioId, m: number): number {
 }
 
 export type AltResult = {
-  id: Exclude<SystemId, "png">;
+  id: AltId;
   capex: number;
   liveMonth: number;
   monthly: { saving: number; cumulative: number; ranElectric: boolean }[];
@@ -59,19 +59,19 @@ export type AltResult = {
 export type Finance = {
   months: number;
   png: number[]; // price path
-  alts: Record<"elec" | "combo", AltResult>;
+  alts: Record<AltId, AltResult>;
 };
 
 export function runFinance(i: Inputs, scenario: ScenarioId = i.scenario): Finance {
   const months = Math.round(i.horizonYears * 12);
   const hoursMonth = (i.hoursPerDay * i.daysPerYear) / 12;
   const path: number[] = [];
-  const ids: ("elec" | "combo")[] = ["elec", "combo"];
+  const ids = ALT_IDS;
   const base = computeModel(i);
   const state = ids.map((id) => ({
     id,
     capex: base.systems[id].capex,
-    upkeep: (base.systems[id].capexHeater * i.maintElecPct + base.systems[id].capexHp * i.maintHpPct) / 100 / 12,
+    upkeep: (base.systems[id].capexHeater * (id === "bio" ? i.maintBioPct : i.maintElecPct) + base.systems[id].capexHp * i.maintHpPct) / 100 / 12,
     cum: -base.systems[id].capex,
     monthly: [] as AltResult["monthly"],
     flows: [-base.systems[id].capex] as number[],
@@ -84,7 +84,8 @@ export function runFinance(i: Inputs, scenario: ScenarioId = i.scenario): Financ
     const png = pngPath(i, scenario, m);
     path.push(png);
     const esc = Math.pow(1 + i.powerEscPct / 100, m / 12);
-    const model = computeModel(i, { png, solar: i.powerSolar * esc, other: i.powerOther * esc });
+    const bio = i.bioPrice * Math.pow(1 + i.bioEscPct / 100, m / 12);
+    const model = computeModel(i, { png, solar: i.powerSolar * esc, other: i.powerOther * esc, bio });
     const pngCost = model.systems.png.costPerHour * hoursMonth;
     const y = Math.floor(m / 12);
     for (const s of state) {
@@ -93,9 +94,9 @@ export function runFinance(i: Inputs, scenario: ScenarioId = i.scenario): Financ
       let altCost = pngCost;
       let ran = false;
       if (live) {
-        const electric = sys.costPerHour * hoursMonth + sys.demandChargeYear / 12;
+        const electric = sys.costPerHour * hoursMonth + (sys.demandChargeYear + sys.fixedCostYear) / 12;
         if (i.keepPngStandby >= 1 && electric > pngCost) {
-          altCost = pngCost; // stay on PNG this month; no demand charge incurred
+          altCost = pngCost; // stay on PNG this month; no demand charge or operators incurred
         } else {
           altCost = electric;
           ran = true;

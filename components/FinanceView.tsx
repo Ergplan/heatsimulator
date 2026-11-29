@@ -1,12 +1,27 @@
 "use client";
 
 import type { Inputs, ScenarioId } from "@/lib/inputs";
-import { SYSTEM_NAME, type Model } from "@/lib/model";
+import { ALT_IDS, SYSTEM_NAME, type AltId, type Model } from "@/lib/model";
 import { monthLabel, SCENARIOS, type Finance } from "@/lib/finance";
 import { crore, int, months, pct, two } from "@/lib/format";
 
-const COLOR = { elec: "#14804A", combo: "#6B3FA0", png: "#4F5B66" };
-const ALTS = ["elec", "combo"] as const;
+const COLOR = { elec: "#14804A", combo: "#6B3FA0", bio: "#8A5A00", png: "#4F5B66" };
+const ALTS = ALT_IDS;
+const SHORT: Record<AltId, string> = { elec: "Electric", combo: "With heat pump", bio: "Biomass" };
+
+/** Push label positions apart so none overlap, keeping them inside [top, bottom]. */
+function spread<T extends { yy: number }>(labels: T[], gap: number, top: number, bottom: number) {
+  labels.sort((a, b) => a.yy - b.yy);
+  for (let k = 1; k < labels.length; k++) if (labels[k].yy - labels[k - 1].yy < gap) labels[k].yy = labels[k - 1].yy + gap;
+  const over = labels.length ? labels[labels.length - 1].yy - bottom : 0;
+  if (over > 0) for (const l of labels) l.yy -= over;
+  for (let k = labels.length - 2; k >= 0; k--) if (labels[k + 1].yy - labels[k].yy < gap) labels[k].yy = labels[k + 1].yy - gap;
+  if (labels.length && labels[0].yy < top) {
+    const d = top - labels[0].yy;
+    for (const l of labels) l.yy += d;
+  }
+  return labels;
+}
 
 function niceTicks(min: number, max: number, count = 5) {
   const span = max - min || 1;
@@ -34,12 +49,12 @@ function CashChart({ finance, lead }: { finance: Finance; lead: number }) {
   const y = (v: number) => T + (1 - (v - (lo - pad)) / (hi - lo + 2 * pad)) * (H - T - B);
   const x = (m: number) => L + (m / n) * (W - L - R);
   const ticks = niceTicks(lo, hi);
-  const ends = series.map((s) => ({ id: s.id, v: s.pts[s.pts.length - 1], yy: y(s.pts[s.pts.length - 1]) })).sort((a, b) => a.yy - b.yy);
-  if (ends.length === 2 && ends[1].yy - ends[0].yy < 34) {
-    const mid = (ends[0].yy + ends[1].yy) / 2;
-    ends[0].yy = mid - 17;
-    ends[1].yy = mid + 17;
-  }
+  const ends = spread(
+    series.map((s) => ({ id: s.id, v: s.pts[s.pts.length - 1], yy: y(s.pts[s.pts.length - 1]) })),
+    34,
+    T + 8,
+    H - B - 16,
+  );
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cumulative cash position of each electric option against staying on PNG">
       {ticks.map((v) => (
@@ -87,7 +102,7 @@ function CashChart({ finance, lead }: { finance: Finance; lead: number }) {
   );
 }
 
-function PriceChart({ finance, breakEven }: { finance: Finance; breakEven: Record<"elec" | "combo", number> }) {
+function PriceChart({ finance, breakEven }: { finance: Finance; breakEven: Record<AltId, number> }) {
   const W = 900;
   const H = 190;
   const L = 58;
@@ -95,19 +110,24 @@ function PriceChart({ finance, breakEven }: { finance: Finance; breakEven: Recor
   const T = 18;
   const B = 30;
   const n = finance.months;
-  const hi = Math.max(...finance.png, breakEven.elec, breakEven.combo) * 1.08;
-  const lo = Math.min(...finance.png, breakEven.elec, breakEven.combo) * 0.85;
+  const hi = Math.max(...finance.png, ...ALTS.map((id) => breakEven[id])) * 1.08;
+  const lo = Math.min(...finance.png, ...ALTS.map((id) => breakEven[id])) * 0.85;
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const x = (m: number) => L + (m / n) * (W - L - R);
   const last = finance.png[finance.png.length - 1];
-  const labels = [
-    { id: "png" as const, text: `PNG ends at ₹${int(last)}/SCM`, yy: y(last) },
-    { id: "elec" as const, text: `Electric cheaper above ₹${int(breakEven.elec)}`, yy: y(breakEven.elec) },
-    { id: "combo" as const, text: `With heat pump, above ₹${int(breakEven.combo)}`, yy: y(breakEven.combo) },
-  ].sort((a, b) => a.yy - b.yy);
-  for (let k = 1; k < labels.length; k++) if (labels[k].yy - labels[k - 1].yy < 15) labels[k].yy = labels[k - 1].yy + 15;
+  const labels = spread(
+    [
+      { id: "png" as "png" | AltId, text: `PNG ends at ₹${int(last)}/SCM`, yy: y(last) },
+      { id: "elec" as "png" | AltId, text: `Electric cheaper above ₹${int(breakEven.elec)}`, yy: y(breakEven.elec) },
+      { id: "combo" as "png" | AltId, text: `With heat pump, above ₹${int(breakEven.combo)}`, yy: y(breakEven.combo) },
+      { id: "bio" as "png" | AltId, text: `Biomass cheaper above ₹${int(breakEven.bio)}`, yy: y(breakEven.bio) },
+    ],
+    15,
+    T + 4,
+    H - B - 4,
+  );
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="PNG price path in this scenario with the prices above which each electric option is cheaper">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="PNG price path in this scenario with the prices above which each option is cheaper">
       {niceTicks(lo, hi, 4).map((v) => (
         <g key={v}>
           <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#D6DEDC" />
@@ -144,15 +164,16 @@ export default function FinanceView({ inputs, set, model, finance, all }: { inpu
     ALTS.map((id) => {
       const s = model.systems[id];
       const displaced = Math.max(1e-6, png.pngScmH - s.pngScmH);
-      return [id, (s.powerKw * model.blendedPower + s.demandChargeYear / model.hoursYear) / displaced];
+      const otherFuel = s.costPerHour - s.pngScmH * inputs.pngPrice; // power and biomass, without any PNG still burned
+      return [id, (otherFuel + (s.demandChargeYear + s.fixedCostYear) / model.hoursYear) / displaced];
     }),
-  ) as Record<"elec" | "combo", number>;
+  ) as Record<AltId, number>;
   const best = ALTS.reduce((a, b) => (finance.alts[a].npv >= finance.alts[b].npv ? a : b));
   const bestAlt = finance.alts[best];
   const verdict =
     bestAlt.npv > 0
       ? `${SYSTEM_NAME[best]} is the better investment in this scenario: it pays back in ${months(bestAlt.paybackMonths).toLowerCase()} and is worth ₹${crore(bestAlt.npv)} crore over ${inputs.horizonYears} years at a ${inputs.discountPct}% discount rate.`
-      : `Neither electric option earns back its cost in this scenario. The better of the two, ${SYSTEM_NAME[best].toLowerCase()}, loses ₹${crore(-bestAlt.npv)} crore of value over ${inputs.horizonYears} years.`;
+      : `No option earns back its cost in this scenario. The best of them, ${SYSTEM_NAME[best].toLowerCase()}, loses ₹${crore(-bestAlt.npv)} crore of value over ${inputs.horizonYears} years.`;
 
   return (
     <main className="finance">
@@ -238,8 +259,9 @@ export default function FinanceView({ inputs, set, model, finance, all }: { inpu
         <CashChart finance={finance} lead={inputs.leadMonths} />
         <PriceChart finance={finance} breakEven={breakEven} />
         <p className="foot">
-          Circles mark payback. Dashed lines show the PNG price above which each option is cheaper to run, with its demand charge included.
+          Circles mark payback. Dashed lines show the PNG price above which each option is cheaper to run, with its demand charge and operators included.
           {inputs.keepPngStandby >= 1 ? " In months when PNG is cheaper the plant runs PNG and pays no demand charge for the heater." : ""}
+          {` Biomass is priced at ₹${two(inputs.bioPrice)}/kg today, rising ${inputs.bioEscPct}% a year.`}
         </p>
       </section>
 
@@ -252,10 +274,10 @@ export default function FinanceView({ inputs, set, model, finance, all }: { inpu
                 <th>Scenario</th>
                 <th>PNG, first year</th>
                 <th>PNG, settled</th>
-                <th style={{ color: COLOR.elec }}>Electric: payback</th>
-                <th style={{ color: COLOR.elec }}>Electric: value</th>
-                <th style={{ color: COLOR.combo }}>With heat pump: payback</th>
-                <th style={{ color: COLOR.combo }}>With heat pump: value</th>
+                {ALTS.flatMap((id) => [
+                  <th key={`${id}-p`} style={{ color: COLOR[id] }}>{SHORT[id]}: payback</th>,
+                  <th key={`${id}-v`} style={{ color: COLOR[id] }}>{SHORT[id]}: value</th>,
+                ])}
               </tr>
             </thead>
             <tbody>
@@ -271,10 +293,10 @@ export default function FinanceView({ inputs, set, model, finance, all }: { inpu
                     </th>
                     <td className="num">₹{int(y1)}</td>
                     <td className="num">₹{int(f.png[f.png.length - 1])}</td>
-                    <td className="num">{months(f.alts.elec.paybackMonths)}</td>
-                    <td className={`num ${f.alts.elec.npv < 0 ? "neg" : ""}`}>₹{crore(f.alts.elec.npv)} cr</td>
-                    <td className="num">{months(f.alts.combo.paybackMonths)}</td>
-                    <td className={`num ${f.alts.combo.npv < 0 ? "neg" : ""}`}>₹{crore(f.alts.combo.npv)} cr</td>
+                    {ALTS.flatMap((id) => [
+                      <td key={`${id}-p`} className="num">{months(f.alts[id].paybackMonths)}</td>,
+                      <td key={`${id}-v`} className={`num ${f.alts[id].npv < 0 ? "neg" : ""}`}>₹{crore(f.alts[id].npv)} cr</td>,
+                    ])}
                   </tr>
                 );
               })}
@@ -298,11 +320,14 @@ export default function FinanceView({ inputs, set, model, finance, all }: { inpu
                 <th style={{ color: COLOR.elec }}>Months on electric</th>
                 <th style={{ color: COLOR.combo }}>With heat pump: cost</th>
                 <th style={{ color: COLOR.combo }}>Saving</th>
+                <th style={{ color: COLOR.bio }}>Biomass: cost</th>
+                <th style={{ color: COLOR.bio }}>Saving</th>
               </tr>
             </thead>
             <tbody>
               {finance.alts.elec.yearly.map((row, k) => {
                 const c = finance.alts.combo.yearly[k];
+                const b = finance.alts.bio.yearly[k];
                 return (
                   <tr key={row.year}>
                     <th>{row.year}</th>
@@ -313,13 +338,15 @@ export default function FinanceView({ inputs, set, model, finance, all }: { inpu
                     <td className="num">{row.monthsOnElectric}</td>
                     <td className="num">{crore(c.altCost)}</td>
                     <td className={`num ${c.saving < 0 ? "neg" : ""}`}>{crore(c.saving)}</td>
+                    <td className="num">{crore(b.altCost)}</td>
+                    <td className={`num ${b.saving < 0 ? "neg" : ""}`}>{crore(b.saving)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
-        <p className="foot">Costs include energy, the demand charge and upkeep. Year 1 starts in December 2026. Capital cost is not in this table.</p>
+        <p className="foot">Costs include energy, the demand charge, operators and upkeep. Year 1 starts in December 2026. Capital cost is not in this table.</p>
       </section>
     </main>
   );

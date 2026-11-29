@@ -16,7 +16,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 const P = (x: number, y: number, z = 0): [number, number] => [OX + (x - y) * 0.866 * U, OY + (x + y) * 0.5 * U - z * U];
 const pts = (a: V3[]) => a.map((p) => P(p[0], p[1], p[2]).map((n) => n.toFixed(1)).join(",")).join(" ");
 
-type Tone = "steel" | "graphite" | "electric" | "pump" | "floor" | "dark" | "gas" | "panel";
+type Tone = "steel" | "graphite" | "electric" | "pump" | "floor" | "dark" | "gas" | "panel" | "bio" | "wood";
 const TONES: Record<Tone, [string, string, string]> = {
   steel: ["#F3F6F5", "#D3DBD9", "#B7C3C1"],
   graphite: ["#9AA5AE", "#73808B", "#596570"],
@@ -26,14 +26,16 @@ const TONES: Record<Tone, [string, string, string]> = {
   dark: ["#4A5964", "#35434D", "#27333C"],
   gas: ["#F4DE8A", "#E3BE3F", "#C39C22"],
   panel: ["#34577A", "#213F5E", "#17304A"],
+  bio: ["#D8B26A", "#B0812E", "#8A6218"],
+  wood: ["#CDA873", "#A77E45", "#86622F"],
 };
 const INK = "#1B2F36";
 const GHOST = "#8A9794";
 
 type Item =
-  | { kind: "box"; at: V3; size: V3; tone?: Tone; ghost?: boolean; title?: string; opacity?: number }
-  | { kind: "cyl"; at: V3; r: number; h: number; tone?: Tone; ghost?: boolean; title?: string }
-  | { kind: "pipe"; path: V3[]; temp?: number; color?: string; width?: number; ghost?: boolean; flow?: boolean; reverse?: boolean }
+  | { kind: "box"; at: V3; size: V3; tone?: Tone; ghost?: boolean; title?: string; opacity?: number; free?: boolean }
+  | { kind: "cyl"; at: V3; r: number; h: number; tone?: Tone; ghost?: boolean; title?: string; free?: boolean }
+  | { kind: "pipe"; path: V3[]; temp?: number; color?: string; width?: number; ghost?: boolean; flow?: boolean; reverse?: boolean; free?: boolean }
   | { kind: "raw"; el: ReactNode; bounds?: Rect };
 
 type Label = { at: V3; temp?: number; value?: string; label: string; hero?: boolean; color?: string; dir?: [number, number] };
@@ -54,6 +56,7 @@ function boxBounds(at: V3, size: V3): Rect {
 function obstacles(items: Item[]): { r: Rect; weight: number }[] {
   const out: { r: Rect; weight: number }[] = [];
   for (const it of items) {
+    if (it.kind !== "raw" && it.free) continue; // tags may sit over this outline
     if (it.kind === "box") out.push({ r: boxBounds(it.at, it.size), weight: it.ghost ? 0.35 : 1 });
     else if (it.kind === "cyl") {
       const [bx, by] = P(it.at[0], it.at[1], it.at[2]);
@@ -201,6 +204,8 @@ function FloorText({ at, children }: { at: [number, number]; children: string })
 const PNG_COLOR = "#4F5B66";
 const ELEC_COLOR = "#14804A";
 const HP_COLOR = "#6B3FA0";
+const BIO_COLOR = "#8A5A00";
+const NAME_IN_VIEW: Record<SystemId, string> = { png: "the PNG heater", elec: "the electric heater", combo: "the electric heater and heat pump", bio: "the biomass heater" };
 
 export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; model: Model; system: SystemId }) {
   const t = model.temps;
@@ -208,6 +213,7 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
   const pngOn = s.qFromPng > 1;
   const elecOn = s.qFromElec > 1;
   const hpOn = system === "combo";
+  const bioOn = system === "bio";
   const powerOn = elecOn || hpOn;
   const oilFeed = hpOn ? t.oilPreheated : t.ambient;
   const otherOnHp = hpOn && inputs.otherLowTempC <= inputs.hpSinkC - 5;
@@ -310,6 +316,20 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
     add({ kind: "pipe", path: [[4.3, 12.6, 0.06], [5.7, 12.6, 0.06]], color: INK, width: 2, flow: false });
   }
 
+  // biomass yard
+  add({ kind: "pipe", path: [[11.4, 11.6, 2.4], [11.4, 11.6, 2.6], [11.4, 7.0, 2.6]], temp: t.tfSupply, ghost: !bioOn, free: !bioOn });
+  add({ kind: "pipe", path: [[12.4, 7.6, 2.1], [12.4, 11.2, 2.1]], temp: t.tfReturn, ghost: !bioOn, free: !bioOn });
+  add({ kind: "box", at: [10.8, 11.2, 0], size: [2.2, 1.8, 2.4], tone: bioOn ? "bio" : "steel", ghost: !bioOn, free: !bioOn, title: "Biomass thermic fluid heater" });
+  add({ kind: "pipe", path: [[13.0, 12.1, 2.0], [13.8, 12.1, 2.0]], temp: t.bioFlue, width: 7, ghost: !bioOn, free: !bioOn });
+  if (bioOn) for (const [lx, ly] of [[13.9, 11.6], [15.1, 11.6], [13.9, 12.6], [15.1, 12.6]]) add({ kind: "pipe", path: [[lx, ly, 0], [lx, ly, 0.9]], color: "#5E6E76", width: 1.6, flow: false });
+  add({ kind: "box", at: [14.05, 11.65, 0], size: [0.9, 0.9, 0.55], tone: bioOn ? "dark" : "steel", ghost: !bioOn, free: !bioOn, title: "Ash bin" });
+  add({ kind: "box", at: [13.8, 11.5, 0.9], size: [1.4, 1.2, 1.7], tone: "steel", ghost: !bioOn, free: !bioOn, title: "Bag filter" });
+  add({ kind: "pipe", path: [[15.2, 12.1, 1.4], [16.1, 12.1, 1.4]], temp: t.bioFlue, width: 7, ghost: !bioOn, free: !bioOn });
+  add({ kind: "cyl", at: [16.4, 12.1, 0], r: 0.3, h: 5.8, tone: bioOn ? "dark" : "steel", ghost: !bioOn, free: !bioOn, title: "Biomass flue stack" });
+  if (bioOn) add(plume([16.4, 12.1, 6.3], "#D5D2C8"));
+  add({ kind: "box", at: [10.9, 13.9, 0], size: [2.4, 1.2, 0.8], tone: bioOn ? "wood" : "steel", ghost: !bioOn, free: !bioOn, title: "Briquette store" });
+  add({ kind: "pipe", path: [[12.0, 13.9, 0.8], [12.0, 13.0, 1.6]], color: "#A77E45", width: 6, ghost: !bioOn, free: !bioOn });
+
   // heat recovery
   add({ kind: "cyl", at: [25.6, 6.8, 0], r: 0.8, h: 2.2, title: "Fresh oil day tank" });
   add({ kind: "pipe", path: [[25.6, 7.6, 0.4], [25.6, 9.0, 0.4], [24.8, 9.0, 0.4]], temp: t.ambient, width: 3.4 });
@@ -346,6 +366,12 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
     labels.push({ at: [7.4, 12.5, 1.5], temp: t.film, label: "Heater element film" });
     labels.push({ at: [3.9, 12.2, 2.1], value: `${int(s.elecHeaterKw)} kW`, label: "Electric heater draw", color: ELEC_COLOR });
   }
+  if (bioOn) {
+    labels.push({ at: [16.4, 12.1, 5.8], temp: t.bioFlue, label: "Flue gas at stack" });
+    labels.push({ at: [12.1, 14.5, 0.8], value: `${int(s.bioKgH)} kg/h`, label: "Biomass burned", color: BIO_COLOR, dir: [-1, -0.5] });
+    labels.push({ at: [14.5, 12.7, 1.8], value: "80 mg/Nm³", label: "Dust limit after bag filter", color: "#596570", dir: [0.6, 1] });
+    labels.push({ at: [14.5, 12.55, 0.3], value: `${int(s.ashKgH)} kg/h`, label: "Ash to remove", color: "#35434D", dir: [0, 1] });
+  }
   if (hpOn) {
     labels.push({ at: [24.1, 10.4, 1.2], temp: t.hpSink, label: "Heat pump delivery" });
     if (otherOnHp) labels.push({ at: [27.3, 11.9, 1.2], temp: t.otherLoad, label: "Plant hot water" });
@@ -360,7 +386,7 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
   for (let gy = 0; gy <= 16; gy += 2) grid.push([[0, gy, 0], [28, gy, 0]]);
 
   return (
-    <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={`Isometric view of the fryer line heated by ${system === "png" ? "the PNG heater" : system === "elec" ? "the electric heater" : "the electric heater and heat pump"}, with the temperature at each point`}>
+    <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={`Isometric view of the fryer line heated by ${NAME_IN_VIEW[system]}, with the temperature at each point`}>
       <defs>
         {(Object.keys(TONES) as Tone[]).map((tone) => (
           <linearGradient key={tone} id={`cyl-${tone}`} x1="0" x2="1" y1="0" y2="0">
@@ -388,7 +414,9 @@ export default function IsoPlant({ inputs, model, system }: { inputs: Inputs; mo
       <FloorText at={[0.9, 15.7]}>Power room</FloorText>
       <FloorText at={[5.4, 1.3]}>Heater yard</FloorText>
       <FloorText at={[13.6, 3.0]}>Fryer line</FloorText>
+      <polygon points={pts([[10.3, 10.4, 0], [17.2, 10.4, 0], [17.2, 15.4, 0], [10.3, 15.4, 0]])} fill="#EFE6D2" stroke="#C9B58A" strokeDasharray="5 4" />
       <FloorText at={[22.6, 14.3]}>Heat recovery</FloorText>
+      <FloorText at={[10.6, 15.95]}>Biomass yard</FloorText>
 
       {items.map(renderItem)}
 

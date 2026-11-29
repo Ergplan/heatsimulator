@@ -57,7 +57,7 @@ export default function Studio() {
           <span className="mark" aria-hidden="true" />
           <div>
             <h1>Heat Studio</h1>
-            <p>Bhujia fryer line: PNG against electric heat and a heat pump</p>
+            <p>Bhujia fryer line: PNG against electric heat, a heat pump and biomass</p>
           </div>
         </div>
         <nav className="views" aria-label="View">

@@ -60,6 +60,38 @@ export default function Readout({ inputs, model, system }: { inputs: Inputs; mod
                 <td className="num">{int(model.pngEff * 100)}%</td>
               </tr>
             ) : null}
+            {system === "bio" ? (
+              <>
+                <tr>
+                  <th>Biomass burned</th>
+                  <td className="num">{int(s.bioKgH)} kg/h</td>
+                </tr>
+                <tr>
+                  <th>Fuel per day</th>
+                  <td className="num">{one((s.bioKgH * inputs.hoursPerDay) / 1000)} tonnes</td>
+                </tr>
+                <tr>
+                  <th>Biomass heater efficiency</th>
+                  <td className="num">{int(model.bioEff * 100)}%</td>
+                </tr>
+                <tr>
+                  <th>Heater size to install</th>
+                  <td className="num">{int(s.qFromBio * (1 + inputs.sizingMarginPct / 100))} kW heat</td>
+                </tr>
+                <tr>
+                  <th>Ash to remove</th>
+                  <td className="num">{int(s.ashKgH)} kg/h</td>
+                </tr>
+                <tr>
+                  <th>Fans, feeder and filter draw</th>
+                  <td className="num">{int(s.auxKw)} kW</td>
+                </tr>
+                <tr>
+                  <th>Operators and fuel handling per year</th>
+                  <td className="num">₹{two(s.fixedCostYear / 1e7)} crore</td>
+                </tr>
+              </>
+            ) : null}
             {s.elecHeaterKw > 0.5 ? (
               <tr>
                 <th>Electric heater draw</th>
@@ -127,7 +159,7 @@ export default function Readout({ inputs, model, system }: { inputs: Inputs; mod
               <td className="num">{int(inputs.maxDemandKva)} kVA</td>
             </tr>
             <tr>
-              <th>New heating load</th>
+              <th>{system === "bio" ? "New fan and feeder load" : "New heating load"}</th>
               <td className="num">{int(s.newKva)} kVA</td>
             </tr>
             <tr>

@@ -1,11 +1,14 @@
 import type { Inputs } from "./inputs";
 
-export type SystemId = "png" | "elec" | "combo";
+export type SystemId = "png" | "elec" | "combo" | "bio";
+export type AltId = Exclude<SystemId, "png">;
+export const ALT_IDS: AltId[] = ["elec", "combo", "bio"];
 
 export const SYSTEM_NAME: Record<SystemId, string> = {
   png: "PNG heater",
   elec: "Electric heater",
   combo: "Electric heater + heat pump",
+  bio: "Biomass heater",
 };
 
 // Physical constants
@@ -19,6 +22,8 @@ const RHO_TF = 850; // kg/m3 at loop temperature
 const RHO_OIL = 800;
 const STACK_K = 0.047; // % of fuel energy lost per K of flue temperature above ambient
 const HP_PF = 0.9;
+const BIO_STACK_K = 0.065; // biomass fires with more excess air than gas
+const TRUCK_T = 15;
 const RECOVERABLE = 0.6; // share of fryer vapour heat a condenser can capture
 
 export type HeatBalance = {
@@ -42,7 +47,12 @@ export type SystemResult = {
   qOilPreheat: number;
   qFromPng: number; // thermic duty left on PNG
   qFromElec: number;
+  qFromBio: number;
   // energy inputs
+  bioKgH: number;
+  bioKw: number; // fuel energy, gross
+  ashKgH: number;
+  auxKw: number; // fans, feeder, filter
   pngScmH: number;
   pngKw: number;
   elecHeaterKw: number;
@@ -54,6 +64,7 @@ export type SystemResult = {
   costPerHour: number;
   energyCostYear: number; // ₹
   demandChargeYear: number; // ₹
+  fixedCostYear: number; // ₹, operators and fuel handling
   costYear: number; // ₹
   costPerKg: number;
   co2Year: number; // tonnes
@@ -75,6 +86,7 @@ export type Temps = {
   tfSupply: number;
   tfReturn: number;
   flue: number;
+  bioFlue: number;
   film: number;
   exhaust: number;
   hpEvap: number;
@@ -92,6 +104,7 @@ export type Model = {
   heat: HeatBalance;
   temps: Temps;
   pngEff: number;
+  bioEff: number;
   cop: number;
   hpShare: number; // share of total heat the heat pump can serve
   wasteHeatAvailable: number;
@@ -112,6 +125,11 @@ export function blendedPowerPrice(i: Inputs, solar = i.powerSolar, other = i.pow
 export function pngEfficiency(i: Inputs) {
   const e = 100 - STACK_K * (i.flueC - i.ambientC) - i.radiationLossPct;
   return Math.max(40, Math.min(96, e)) / 100;
+}
+
+export function bioEfficiency(i: Inputs) {
+  const e = 100 - BIO_STACK_K * (i.bioFlueC - i.ambientC) - i.bioOtherLossPct;
+  return Math.max(40, Math.min(90, e)) / 100;
 }
 
 export function heatPumpCop(i: Inputs) {
@@ -149,8 +167,11 @@ export function heatBalance(i: Inputs): HeatBalance {
   };
 }
 
-export function computeModel(i: Inputs, prices?: { png: number; solar: number; other: number }): Model {
+export function computeModel(i: Inputs, prices?: { png: number; solar: number; other: number; bio?: number }): Model {
   const png = prices?.png ?? i.pngPrice;
+  const bioPrice = prices?.bio ?? i.bioPrice;
+  const bioEff = bioEfficiency(i);
+  const kwhPerKgBio = i.bioGcv / 860;
   const power = blendedPowerPrice(i, prices?.solar, prices?.other);
   const heat = heatBalance(i);
   const hoursYear = i.hoursPerDay * i.daysPerYear;
@@ -181,7 +202,11 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
     let qFromElec = 0;
     let qFromPng = duty;
     let installedHeaterKw = 0;
-    if (id !== "png") {
+    let qFromBio = 0;
+    if (id === "bio") {
+      qFromBio = duty;
+      qFromPng = 0;
+    } else if (id !== "png") {
       const fullKw = (duty / elecEff) * margin;
       installedHeaterKw = i.elecCapacityKw > 0 ? Math.min(i.elecCapacityKw, fullKw) : fullKw;
       qFromElec = Math.min(duty, installedHeaterKw * elecEff);
@@ -191,17 +216,21 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
     const pngScmH = pngKw / kwPerScm;
     const elecHeaterKw = qFromElec / elecEff;
     const hpKw = useHp ? qHeatPump / cop : 0;
-    const powerKw = elecHeaterKw + hpKw;
-    const newKva = installedHeaterKw + (hpKw * margin) / HP_PF;
-    const costPerHour = pngScmH * png + powerKw * power;
+    const bioKw = qFromBio / bioEff;
+    const bioKgH = bioKw / kwhPerKgBio;
+    const auxKw = (qFromBio / 1000) * i.bioAuxKwPerMw;
+    const powerKw = elecHeaterKw + hpKw + auxKw;
+    const newKva = installedHeaterKw + ((hpKw + auxKw) * margin) / HP_PF;
+    const costPerHour = pngScmH * png + powerKw * power + bioKgH * bioPrice;
+    const fixedCostYear = id === "bio" ? i.bioLabourLakh * 1e5 : 0;
     const energyCostYear = costPerHour * hoursYear;
     const demandChargeYear = newKva * i.demandCharge * 12;
     const totalDemandKva = i.maxDemandKva + newKva;
     const enhancementKva = Math.max(0, totalDemandKva - i.contractDemandKva);
-    const capexHeater = installedHeaterKw * i.elecCapexPerKw;
+    const capexHeater = id === "bio" ? qFromBio * margin * i.bioCapexPerKw : installedHeaterKw * i.elecCapexPerKw;
     const capexHp = useHp ? qHeatPump * margin * i.hpCapexPerKw : 0;
     const capexElectrical = enhancementKva > 0 ? enhancementKva * i.loadEnhancementPerKva + i.transformerLakh * 1e5 : 0;
-    const costYear = energyCostYear + demandChargeYear;
+    const costYear = energyCostYear + demandChargeYear + fixedCostYear;
     return {
       id,
       qFryerHx,
@@ -211,6 +240,11 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
       qOilPreheat: useHp ? qOilPreheat : 0,
       qFromPng,
       qFromElec,
+      qFromBio,
+      bioKgH,
+      bioKw,
+      ashKgH: bioKgH * (i.bioAshPct / 100),
+      auxKw,
       pngScmH,
       pngKw,
       elecHeaterKw,
@@ -221,9 +255,10 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
       costPerHour,
       energyCostYear,
       demandChargeYear,
+      fixedCostYear,
       costYear,
       costPerKg: i.productKgH > 0 ? (costYear / hoursYear) / i.productKgH : 0,
-      co2Year: ((pngScmH * i.pngCo2 + powerKw * greenless) * hoursYear) / 1000,
+      co2Year: ((pngScmH * i.pngCo2 + powerKw * greenless + bioKgH * i.bioCo2) * hoursYear) / 1000,
       totalDemandKva,
       enhancementKva,
       capexHeater,
@@ -233,7 +268,7 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
     };
   };
 
-  const systems = { png: build("png"), elec: build("elec"), combo: build("combo") };
+  const systems = { png: build("png"), elec: build("elec"), combo: build("combo"), bio: build("bio") };
 
   const temps: Temps = {
     ambient: i.ambientC,
@@ -243,6 +278,7 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
     tfSupply: i.tfSupplyC,
     tfReturn: i.tfSupplyC - i.tfDeltaK,
     flue: i.flueC,
+    bioFlue: i.bioFlueC,
     film: i.tfSupplyC + i.filmDeltaK,
     exhaust: i.exhaustC,
     hpEvap: i.hpSourceC - 5,
@@ -282,6 +318,18 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
       warnings.push({ level: "note", text: `${SYSTEM_NAME[id]}: demand reaches ${Math.round(s.totalDemandKva).toLocaleString("en-IN")} kVA, ${Math.round(s.enhancementKva).toLocaleString("en-IN")} kVA above the contract demand. A load enhancement is included in the cost.` });
     }
   });
+  const bio = systems.bio;
+  if (i.bioFlueC > 220) {
+    warnings.push({ level: "warn", text: `Biomass flue gas at ${i.bioFlueC}°C is too hot for most bag filter cloth. Add an air preheater or allow for a costlier filter.` });
+  }
+  warnings.push({
+    level: "note",
+    text: `Biomass heater: about ${(Math.round(((bio.bioKgH * i.hoursPerDay) / 1000) * 10) / 10).toLocaleString("en-IN")} tonnes of fuel a day, roughly ${Math.max(1, Math.round((bio.bioKgH * hoursYear) / 1000 / 52 / TRUCK_T))} truckloads of ${TRUCK_T} tonnes a week, and ${Math.round(bio.ashKgH)} kg of ash an hour to remove.`,
+  });
+  warnings.push({
+    level: "note",
+    text: "Biomass heater: the NCR approved fuel list allows biomass pellets and briquettes for industrial boilers outside Delhi, with particulate emissions held to 80 mg/Nm³ and 50 as the aim. Confirm with UPPCB that a thermic fluid heater is covered and have the consent to operate revised before ordering.",
+  });
   warnings.push({
     level: "note",
     text: `A heat pump cannot heat oil that is already at ${Math.round(temps.oilFromFryer)}°C or more. It serves ${Math.round((qHeatPump / totalHeat) * 100)}% of the heat here: fresh oil preheating${qHpOther > 0 ? " and other plant heat" : ""}.`,
@@ -291,6 +339,7 @@ export function computeModel(i: Inputs, prices?: { png: number; solar: number; o
     heat,
     temps,
     pngEff,
+    bioEff,
     cop,
     hpShare: totalHeat > 0 ? qHeatPump / totalHeat : 0,
     wasteHeatAvailable,

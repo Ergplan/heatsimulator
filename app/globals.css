@@ -7,6 +7,7 @@
   --png: #4f5b66;
   --elec: #14804a;
   --combo: #6b3fa0;
+  --bio: #8a5a00;
   --warn: #a8480f;
   --body: "Barlow", system-ui, sans-serif;
   --tight: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif;
@@ -92,12 +93,12 @@ details[open] > summary::after { content: "−"; }
 @media (prefers-reduced-motion: reduce) { .flow, .shimmer, .plume { animation: none; } }
 
 /* compare */
-.compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.compare { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .sys {
   text-align: left; background: var(--paper); border: 1px solid var(--line); border-top: 5px solid var(--c);
   border-radius: 8px; padding: 11px 13px 12px; display: flex; flex-direction: column; gap: 2px;
 }
-.sys-png { --c: var(--png); } .sys-elec { --c: var(--elec); } .sys-combo { --c: var(--combo); }
+.sys-png { --c: var(--png); } .sys-elec { --c: var(--elec); } .sys-combo { --c: var(--combo); } .sys-bio { --c: var(--bio); }
 .sys[aria-pressed="true"] { background: #fff; border-color: var(--c); box-shadow: 0 0 0 2px var(--c); }
 .sys-name { font-family: var(--tight); font-weight: 600; font-size: 16.5px; color: var(--c); }
 .sys-cost { font-size: 14px; }
@@ -133,7 +134,7 @@ details[open] > summary::after { content: "−"; }
 .checks li.warn { border-left-color: var(--warn); }
 
 /* finance */
-.finance { padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.finance { padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .chips button { border: 1px solid #b6c3c0; background: #fff; border-radius: 999px; padding: 6px 13px; font-size: 14px; }
 .chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -151,6 +152,10 @@ details[open] > summary::after { content: "−"; }
 .grid .neg { color: var(--warn); }
 .foot { font-size: 13px; color: var(--ink-2); margin-top: 8px; max-width: 90ch; }
 
+@media (max-width: 1500px) {
+  .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sys-sub { min-height: 0; }
+}
 @media (max-width: 1320px) {
   .work { grid-template-columns: 290px minmax(0, 1fr); }
   .readout { grid-column: 2; padding: 0 14px 40px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }

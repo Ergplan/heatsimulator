@@ -7,8 +7,8 @@ import "@fontsource/barlow-semi-condensed/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Heat Studio: PNG, electric heater and heat pump for a bhujia fryer",
-  description: "Isometric plant model and financial model comparing a PNG thermic fluid heater with an electric heater and heat pump for frying oil at 205°C.",
+  title: "Heat Studio: PNG, electric heater, heat pump and biomass for a bhujia fryer",
+  description: "Isometric plant model and financial model comparing a PNG thermic fluid heater with an electric heater, a heat pump and a biomass heater for frying oil at 205°C.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
